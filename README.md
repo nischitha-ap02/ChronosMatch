@@ -63,7 +63,7 @@ python -m venv venv
 venv\Scripts\activate
 ```
 
-## Order Book
+### Order Book
 
 The `order.py` module defines the `Order` dataclass, which represents an individual buy or sell order in the ChronosMatch high-frequency trading engine.
 
