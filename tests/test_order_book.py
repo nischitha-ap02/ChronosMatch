@@ -1,0 +1,58 @@
+
+import unittest
+
+from src.order_book import OrderBook
+
+
+class TestOrderBook(unittest.TestCase):
+
+    def test_matching_orders_create_trade(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 100, 5)
+        trades = book.submit_order("S1", "SELL", 100, 3)
+
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0].price, 100)
+        self.assertEqual(trades[0].quantity, 3)
+
+    def test_partial_fill_keeps_remaining_quantity(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 100, 10)
+        book.submit_order("S1", "SELL", 100, 4)
+
+        self.assertEqual(len(book.buys), 1)
+        self.assertEqual(book.buys[0].quantity, 6)
+
+    def test_non_matching_orders_remain_open(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 90, 5)
+        book.submit_order("S1", "SELL", 100, 5)
+
+        self.assertEqual(len(book.trades), 0)
+        self.assertEqual(len(book.buys), 1)
+        self.assertEqual(len(book.sells), 1)
+
+    def test_best_price_is_matched_first(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 100, 2)
+        book.submit_order("B2", "BUY", 105, 2)
+
+        trades = book.submit_order("S1", "SELL", 95, 1)
+
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0].buy_order_id, "B2")
+        self.assertEqual(trades[0].price, 105)
+
+    def test_invalid_order_is_rejected(self):
+        book = OrderBook()
+
+        with self.assertRaises(ValueError):
+            book.submit_order("B1", "BUY", 100, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
