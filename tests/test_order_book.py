@@ -53,6 +53,16 @@ class TestOrderBook(unittest.TestCase):
         with self.assertRaises(ValueError):
             book.submit_order("B1", "BUY", 100, 0)
 
+    def test_fifo_priority_for_same_price(self):
+        book = OrderBook()
 
+        book.submit_order("B1", "BUY", 100, 2)
+        book.submit_order("B2", "BUY", 100, 2)
+
+        trades = book.submit_order("S1", "SELL", 100, 1)
+
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0].buy_order_id, "B1")
+        self.assertEqual(trades[0].quantity, 1)
 if __name__ == "__main__":
     unittest.main()
