@@ -64,5 +64,25 @@ class TestOrderBook(unittest.TestCase):
         self.assertEqual(len(trades), 1)
         self.assertEqual(trades[0].buy_order_id, "B1")
         self.assertEqual(trades[0].quantity, 1)
+
+    def test_duplicate_order_id_is_rejected(self):
+        book = OrderBook()
+        book.submit_order("B1", "BUY", 100, 5)
+
+        with self.assertRaises(ValueError):
+            book.submit_order("B1", "BUY", 101, 2)
+
+    def test_invalid_order_side_is_rejected(self):
+        book = OrderBook()
+
+        with self.assertRaises(ValueError):
+            book.submit_order("X1", "INVALID", 100, 5)
+
+    def test_negative_price_is_rejected(self):
+        book = OrderBook()
+
+        with self.assertRaises(ValueError):
+            book.submit_order("B1", "BUY", -100, 5)
+
 if __name__ == "__main__":
     unittest.main()
