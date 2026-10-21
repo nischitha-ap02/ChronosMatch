@@ -84,5 +84,17 @@ class TestOrderBook(unittest.TestCase):
         with self.assertRaises(ValueError):
             book.submit_order("B1", "BUY", -100, 5)
 
+    def test_fully_filled_order_is_removed_from_book(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 100, 5)
+        trades = book.submit_order("S1", "SELL", 100, 5)
+
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0].quantity, 5)
+        self.assertEqual(len(book.buys), 0)
+        self.assertEqual(len(book.sells), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
