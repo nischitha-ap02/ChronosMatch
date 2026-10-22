@@ -23,9 +23,19 @@ def test_invalid_side():
     with pytest.raises(ValueError):
         Order(4, "HOLD", 200.0, 15)
 
+def test_invalid_price():
+    with pytest.raises(ValueError):
+        Order(5, "BUY", 0, 15)
+
+def test_invalid_quantity():
+    with pytest.raises(ValueError):
+        Order(6, "BUY", 100.0, 0)
+
 
 # OUTPUT:
-# app/test.py::test_create_order PASSED                                                           [ 25%]
-# app/test.py::test_buy_side_converts_to_uppercase PASSED                                         [ 50%]
-# app/test.py::test_sell_side_converts_to_uppercase PASSED                                        [ 75%]
-# app/test.py::test_invalid_side PASSED                                           
+# app/test.py::test_create_order PASSED                                                                                                 [ 16%]
+# app/test.py::test_buy_side_converts_to_uppercase PASSED                                                                               [ 33%]
+# app/test.py::test_sell_side_converts_to_uppercase PASSED                                                                              [ 50%]
+# app/test.py::test_invalid_side PASSED                                                                                                 [ 66%]
+# app/test.py::test_invalid_price PASSED                                                                                                [ 83%]
+# app/test.py::test_invalid_quantity PASSED                                             
