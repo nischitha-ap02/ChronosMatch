@@ -8,7 +8,6 @@ class TestOrderBook(unittest.TestCase):
 
     def test_matching_orders_create_trade(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 100, 5)
         trades = book.submit_order("S1", "SELL", 100, 3)
 
@@ -18,7 +17,6 @@ class TestOrderBook(unittest.TestCase):
 
     def test_partial_fill_keeps_remaining_quantity(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 100, 10)
         book.submit_order("S1", "SELL", 100, 4)
 
@@ -27,7 +25,6 @@ class TestOrderBook(unittest.TestCase):
 
     def test_non_matching_orders_remain_open(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 90, 5)
         book.submit_order("S1", "SELL", 100, 5)
 
@@ -37,10 +34,8 @@ class TestOrderBook(unittest.TestCase):
 
     def test_best_price_is_matched_first(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 100, 2)
         book.submit_order("B2", "BUY", 105, 2)
-
         trades = book.submit_order("S1", "SELL", 95, 1)
 
         self.assertEqual(len(trades), 1)
@@ -49,16 +44,13 @@ class TestOrderBook(unittest.TestCase):
 
     def test_invalid_order_is_rejected(self):
         book = OrderBook()
-
         with self.assertRaises(ValueError):
             book.submit_order("B1", "BUY", 100, 0)
 
     def test_fifo_priority_for_same_price(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 100, 2)
         book.submit_order("B2", "BUY", 100, 2)
-
         trades = book.submit_order("S1", "SELL", 100, 1)
 
         self.assertEqual(len(trades), 1)
@@ -74,19 +66,16 @@ class TestOrderBook(unittest.TestCase):
 
     def test_invalid_order_side_is_rejected(self):
         book = OrderBook()
-
         with self.assertRaises(ValueError):
             book.submit_order("X1", "INVALID", 100, 5)
 
     def test_negative_price_is_rejected(self):
         book = OrderBook()
-
         with self.assertRaises(ValueError):
             book.submit_order("B1", "BUY", -100, 5)
 
     def test_fully_filled_order_is_removed_from_book(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 100, 5)
         trades = book.submit_order("S1", "SELL", 100, 5)
 
@@ -94,6 +83,21 @@ class TestOrderBook(unittest.TestCase):
         self.assertEqual(trades[0].quantity, 5)
         self.assertEqual(len(book.buys), 0)
         self.assertEqual(len(book.sells), 0)
+
+    def test_float_price_is_rejected(self):
+        book = OrderBook()
+        with self.assertRaises(ValueError):
+            book.submit_order("B1", "BUY", 100.5, 5)
+
+    def test_float_quantity_is_rejected(self):
+        book = OrderBook()
+        with self.assertRaises(ValueError):
+            book.submit_order("B1", "BUY", 100, 2.5)
+
+    def test_non_string_side_is_rejected(self):
+        book = OrderBook()
+        with self.assertRaises(ValueError):
+            book.submit_order("B1", None, 100, 5)
 
 
 if __name__ == "__main__":

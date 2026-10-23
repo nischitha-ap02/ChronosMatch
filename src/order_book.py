@@ -1,4 +1,3 @@
-
 from dataclasses import dataclass
 
 
@@ -20,7 +19,7 @@ class Trade:
 
 
 class OrderBook:
-    """Price-time-priority order book with reduced trade-history scanning."""
+    """A simple price-time-priority order book."""
 
     def __init__(self):
         self.buys = []
@@ -30,38 +29,39 @@ class OrderBook:
         self.sequence = 0
 
     def submit_order(self, order_id, side, price, quantity):
-        if not isinstance(side, str):
-            raise ValueError("Side must be BUY or SELL")
+        # Validate the order before processing it.
+        if not isinstance(order_id, str) or not order_id.strip():
+            raise ValueError("Order ID must be a non-empty string")
 
-        side = side.upper()
-
-        if not order_id or order_id in self.order_ids:
+        if order_id in self.order_ids:
             raise ValueError("Order ID must be unique and non-empty")
 
-        if side not in ("BUY", "SELL"):
+        if not isinstance(side, str) or side.upper() not in ("BUY", "SELL"):
             raise ValueError("Side must be BUY or SELL")
 
-        if (
-            not isinstance(price, int)
-            or isinstance(price, bool)
-            or price <= 0
-            or not isinstance(quantity, int)
-            or isinstance(quantity, bool)
-            or quantity <= 0
-        ):
-            raise ValueError("Price and quantity must be positive integers")
+        if type(price) is not int or price <= 0:
+            raise ValueError("Price must be a positive integer")
 
+        if type(quantity) is not int or quantity <= 0:
+            raise ValueError("Quantity must be a positive integer")
+
+        side = side.upper()
         first_trade_index = len(self.trades)
 
         self.order_ids.add(order_id)
         self.sequence += 1
 
         incoming = Order(
-            order_id, side, price, quantity, self.sequence
+            order_id,
+            side,
+            price,
+            quantity,
+            self.sequence,
         )
 
         opposite = self.sells if side == "BUY" else self.buys
 
+        # Best price first; FIFO for orders at the same price.
         opposite.sort(
             key=lambda order: (
                 order.price if side == "BUY" else -order.price,
@@ -81,27 +81,24 @@ class OrderBook:
             if not crosses:
                 break
 
-            traded = min(incoming.quantity, resting.quantity)
+            traded_quantity = min(incoming.quantity, resting.quantity)
 
-            self.trades.append(
-                Trade(
-                    buy_order_id=(
-                        incoming.order_id
-                        if side == "BUY"
-                        else resting.order_id
-                    ),
-                    sell_order_id=(
-                        resting.order_id
-                        if side == "BUY"
-                        else incoming.order_id
-                    ),
-                    price=resting.price,
-                    quantity=traded,
-                )
+            trade = Trade(
+                buy_order_id=(
+                    incoming.order_id if side == "BUY"
+                    else resting.order_id
+                ),
+                sell_order_id=(
+                    resting.order_id if side == "BUY"
+                    else incoming.order_id
+                ),
+                price=resting.price,
+                quantity=traded_quantity,
             )
 
-            incoming.quantity -= traded
-            resting.quantity -= traded
+            self.trades.append(trade)
+            incoming.quantity -= traded_quantity
+            resting.quantity -= traded_quantity
 
             if resting.quantity == 0:
                 opposite.pop(0)
