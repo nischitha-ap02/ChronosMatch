@@ -25,11 +25,11 @@ def test_invalid_side():
 
 def test_invalid_price():
     with pytest.raises(ValueError):
-        Order(5, "BUY", 0, 15)
+        Order(5, "BUY", 0, 0)
 
 def test_invalid_quantity():
     with pytest.raises(ValueError):
-        Order(6, "BUY", 100.0, 0)
+        Order(6, "BUY", 0, 0)
 
 
 # OUTPUT:

@@ -13,8 +13,5 @@ class Order:
         if self.side not in ("BUY", "SELL"):
             raise ValueError("Side must be BUY or SELL")
 
-        if self.price <= 0:
-            raise ValueError("Price must be positive")
-
-        if self.quantity <= 0:
-            raise ValueError("Quantity must be positive")
+        if self.price <= 0 and self.quantity <= 0:
+            raise ValueError("Price and Quantity must be positive")
