@@ -1,6 +1,7 @@
 """Public order, trade, and result types for ChronosMatch."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 
 
@@ -18,6 +19,9 @@ class OrderStatus(str, Enum):
     PARTIALLY_FILLED = "partially_filled"
     FILLED = "filled"
     CANCELED = "canceled"
+
+
+ACTIVE_STATUSES = (OrderStatus.OPEN, OrderStatus.PARTIALLY_FILLED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +48,8 @@ class Order:
     remaining_quantity: int
     arrival_sequence: int
     status: OrderStatus
+    created_at: datetime
+    updated_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +64,7 @@ class Trade:
     quantity: int
     taker_side: Side
     sequence: int
+    timestamp: datetime
 
 
 @dataclass(frozen=True, slots=True)
