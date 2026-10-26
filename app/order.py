@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import time
 
 @dataclass
 class Order:
@@ -6,6 +7,7 @@ class Order:
     side: str
     price: float
     quantity: int
+    timestamp: float = field(default_factory=time.time)
 
     def __post_init__(self):
         self.side = self.side.upper()

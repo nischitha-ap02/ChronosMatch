@@ -23,13 +23,15 @@ def test_invalid_side():
     with pytest.raises(ValueError):
         Order(4, "HOLD", 200.0, 15)
 
-def test_invalid_price():
+def test_invalid_price_and_quantity():
     with pytest.raises(ValueError):
         Order(5, "BUY", 0, 0)
 
-def test_invalid_quantity():
-    with pytest.raises(ValueError):
-        Order(6, "BUY", 0, 0)
+
+def test_timestamp():
+    before = time.time()
+    order = Order(7, "BUY", 100.0, 10)
+    assert before <= order.timestamp <= time.time()
 
 
 # OUTPUT:
