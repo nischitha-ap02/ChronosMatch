@@ -30,8 +30,17 @@ def test_invalid_price_and_quantity():
 
 def test_timestamp():
     before = time.time()
-    order = Order(7, "BUY", 100.0, 10)
-    assert before <= order.timestamp <= time.time()
+
+    order = Order(
+        order_id=1,
+        side="BUY",
+        price=100,
+        quantity=10
+    )
+
+    after = time.time()
+
+    assert before <= order.timestamp <= after
 
 
 # OUTPUT:
