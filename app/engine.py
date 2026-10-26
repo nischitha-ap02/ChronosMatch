@@ -20,10 +20,15 @@ class MatchingEngine:
 while remaining > 0 and opposite_orders:
             best = opposite_orders[0]
 
-            if order.side == "BUY" and order.price < best.price:
-                break
-
-            if order.side == "SELL" and order.price > best.price:
-                break
-
-            matched_qty = min(remaining, best.quantity)
+             # Check whether prices match
+            if order.side == "BUY":
+                if order.price < best["price"]:
+                    break
+            else:
+                if order.price > best["price"]:
+                    break
+            
+            quantity = min(
+                remaining,
+                best["quantity"]
+            )
