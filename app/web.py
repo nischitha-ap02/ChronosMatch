@@ -17,7 +17,7 @@ from .auth import (
     verify_password,
 )
 from .binary import BinaryParseError, CancelCommand, parse_message
-from .order import NewOrder
+from .order import NewOrder, OrderStatus
 from .schemas import (
     BenchmarkRequest,
     BenchmarkResponse,
@@ -25,6 +25,7 @@ from .schemas import (
     BookResponse,
     CancelResponse,
     ConfirmationRequest,
+    CustomerSummaryResponse,
     DemoResponse,
     HealthResponse,
     AuthUserResponse,
@@ -177,11 +178,13 @@ def create_app(
         tags=["orders"],
     )
     def submit_order(body: OrderCreate, request: Request) -> SubmitResponse:
-        require_user(request)
+        user = require_user(request)
         service: SimulatorService = request.app.state.service
         require_symbol(body.symbol, service)
         try:
-            result = service.place_order(body.symbol, body.side, body.price_ticks, body.quantity)
+            result = service.place_order(
+                body.symbol, body.side, body.price_ticks, body.quantity, owner_id=user["user_id"]
+            )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except PyMongoError as exc:
@@ -205,6 +208,59 @@ def create_app(
             for order in service.list_orders(symbol=symbol, active_only=True)
         ]
 
+    @application.get("/api/my/orders", response_model=list[OrderResponse], tags=["customer activity"])
+    def list_my_orders(
+        request: Request,
+        symbol: str | None = None,
+        order_status: OrderStatus | None = Query(default=None, alias="status"),
+        limit: int = Query(default=200, ge=1, le=500),
+    ) -> list[OrderResponse]:
+        user = require_user(request)
+        if symbol is not None:
+            require_symbol(symbol, request.app.state.service)
+        try:
+            documents = request.app.state.repository.list_customer_orders(
+                user["user_id"],
+                symbol=symbol,
+                status=order_status.value if order_status is not None else None,
+                limit=limit,
+            )
+        except PyMongoError as exc:
+            raise HTTPException(status_code=503, detail="Your order history is temporarily unavailable") from exc
+        return [OrderResponse.model_validate(document) for document in documents]
+
+    @application.get("/api/my/trades", response_model=list[TradeResponse], tags=["customer activity"])
+    def list_my_trades(
+        request: Request,
+        symbol: str | None = None,
+        limit: int = Query(default=100, ge=1, le=500),
+    ) -> list[TradeResponse]:
+        user = require_user(request)
+        if symbol is not None:
+            require_symbol(symbol, request.app.state.service)
+        try:
+            documents = request.app.state.repository.list_customer_trades(
+                user["user_id"], symbol=symbol, limit=limit
+            )
+        except PyMongoError as exc:
+            raise HTTPException(status_code=503, detail="Your trade history is temporarily unavailable") from exc
+        return [TradeResponse.model_validate(document) for document in documents]
+
+    @application.get(
+        "/api/my/summary",
+        response_model=CustomerSummaryResponse,
+        tags=["customer activity"],
+    )
+    def my_summary(request: Request, symbol: str | None = None) -> CustomerSummaryResponse:
+        user = require_user(request)
+        if symbol is not None:
+            require_symbol(symbol, request.app.state.service)
+        try:
+            summary = request.app.state.repository.customer_summary(user["user_id"], symbol=symbol)
+        except PyMongoError as exc:
+            raise HTTPException(status_code=503, detail="Your account summary is temporarily unavailable") from exc
+        return CustomerSummaryResponse.model_validate(summary)
+
     @application.get("/api/orders/{order_id}", response_model=OrderResponse, tags=["orders"])
     def get_order(order_id: str, request: Request) -> OrderResponse:
         require_user(request)
@@ -215,15 +271,15 @@ def create_app(
 
     @application.delete("/api/orders/{order_id}", response_model=CancelResponse, tags=["orders"])
     def cancel_order(order_id: str, request: Request) -> CancelResponse:
-        require_user(request)
+        user = require_user(request)
         try:
-            result = request.app.state.service.cancel_order(order_id)
+            result = request.app.state.service.cancel_order(order_id, owner_id=user["user_id"])
         except PyMongoError as exc:
             raise HTTPException(
                 status_code=503,
                 detail="Cancellation could not be saved; engine state is unchanged.",
             ) from exc
-        if result.reason == "unknown_order":
+        if result.reason in ("unknown_order", "not_owner"):
             raise HTTPException(status_code=404, detail="Order not found")
         if not result.canceled:
             raise HTTPException(
@@ -288,13 +344,13 @@ def create_app(
 
     @application.post("/api/demo", response_model=DemoResponse, tags=["simulator controls"])
     def load_demo(body: ConfirmationRequest, request: Request, symbol: str = "DEMO") -> DemoResponse:
-        require_user(request)
+        user = require_user(request)
         service: SimulatorService = request.app.state.service
         require_symbol(symbol, service)
         if body.confirmation != "LOAD DEMO":
             raise HTTPException(status_code=400, detail='confirmation must be "LOAD DEMO"')
         try:
-            result = service.load_demo_data(symbol)
+            result = service.load_demo_data(symbol, owner_id=user["user_id"])
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except PyMongoError as exc:
@@ -321,7 +377,7 @@ def create_app(
         tags=["binary feed"],
     )
     async def ingest_binary_message(request: Request) -> BinaryIngestResponse:
-        require_user(request)
+        user = require_user(request)
         raw_body = await request.body()
         service: SimulatorService = request.app.state.service
         try:
@@ -332,7 +388,9 @@ def create_app(
         if isinstance(message, NewOrder):
             require_symbol(message.symbol, service)
             try:
-                result = await run_in_threadpool(service.submit_order, message)
+                result = await run_in_threadpool(
+                    service.submit_order, message, owner_id=user["user_id"]
+                )
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             except PyMongoError as exc:
@@ -352,10 +410,11 @@ def create_app(
                     service.cancel_order,
                     message.order_id,
                     expected_symbol=message.symbol,
+                    owner_id=user["user_id"],
                 )
             except PyMongoError as exc:
                 raise HTTPException(status_code=503, detail="Cancellation could not be persisted") from exc
-            if result.reason in ("unknown_order", "symbol_mismatch"):
+            if result.reason in ("unknown_order", "symbol_mismatch", "not_owner"):
                 raise HTTPException(status_code=404, detail="Order not found for this symbol")
             if not result.canceled:
                 raise HTTPException(status_code=409, detail="Order is not active")

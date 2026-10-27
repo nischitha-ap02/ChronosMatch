@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pymongo.errors import AutoReconnect
 
+from app.auth import SESSION_COOKIE
 from app.web import create_app
 
 
@@ -71,6 +72,9 @@ def test_signup_login_logout_and_duplicate_email_validation(anonymous_client, mo
 
 def test_simulator_data_requires_a_signed_in_user(anonymous_client):
     assert anonymous_client.get("/api/orders").status_code == 401
+    assert anonymous_client.get("/api/my/orders").status_code == 401
+    assert anonymous_client.get("/api/my/trades").status_code == 401
+    assert anonymous_client.get("/api/my/summary").status_code == 401
     assert anonymous_client.get("/api/book/DEMO").status_code == 401
     assert anonymous_client.post(
         "/api/orders",
@@ -207,3 +211,75 @@ def test_database_write_failure_returns_503_and_keeps_engine_unchanged(client, m
 
     assert response.status_code == 503
     assert client.get("/api/orders").json() == []
+
+
+
+def test_customer_history_is_private_and_tracks_both_trade_participants(client):
+    first_user_id = client.get("/api/auth/me").json()["user_id"]
+    first_order = client.post(
+        "/api/orders",
+        json={"symbol": "DEMO", "side": "sell", "price_ticks": 100, "quantity": 4},
+    ).json()["order"]
+
+    with TestClient(client.app) as second_client:
+        second_signup = second_client.post(
+            "/api/auth/signup",
+            json={"display_name": "Second User", "email": "second@example.com", "password": "second-pass-123"},
+        )
+        assert second_signup.status_code == 201
+        assert second_signup.json()["user_id"] != first_user_id
+
+        second_order = second_client.post(
+            "/api/orders",
+            json={"symbol": "DEMO", "side": "sell", "price_ticks": 110, "quantity": 1},
+        ).json()["order"]
+        assert second_order["order_id"] != first_order["order_id"]
+
+        visible_to_second = second_client.get("/api/my/orders", params={"symbol": "DEMO"}).json()
+        assert [order["order_id"] for order in visible_to_second] == [second_order["order_id"]]
+        assert second_client.delete("/api/orders/" + first_order["order_id"]).status_code == 404
+        assert second_client.get("/api/my/trades").json() == []
+
+        rejected_spoof = second_client.post(
+            "/api/orders",
+            json={
+                "symbol": "DEMO",
+                "side": "buy",
+                "price_ticks": 90,
+                "quantity": 1,
+                "owner_id": first_user_id,
+            },
+        )
+        assert rejected_spoof.status_code == 422
+
+        crossing_order = second_client.post(
+            "/api/orders",
+            json={"symbol": "DEMO", "side": "buy", "price_ticks": 100, "quantity": 2},
+        ).json()
+        assert crossing_order["order"]["status"] == "filled"
+        assert len(crossing_order["trades"]) == 1
+
+        second_trades = second_client.get("/api/my/trades", params={"symbol": "DEMO"}).json()
+        assert len(second_trades) == 1
+        assert second_trades[0]["quantity"] == 2
+
+        second_summary = second_client.get("/api/my/summary").json()
+        assert second_summary["order_count"] == 2
+        assert second_summary["filled_orders"] == 1
+        assert second_summary["trade_count"] == 1
+
+    first_orders = client.get("/api/my/orders", params={"symbol": "DEMO"}).json()
+    assert [order["order_id"] for order in first_orders] == [first_order["order_id"]]
+    assert first_orders[0]["status"] == "partially_filled"
+    first_trades = client.get("/api/my/trades", params={"symbol": "DEMO"}).json()
+    assert len(first_trades) == 1
+    assert first_trades[0]["trade_id"] == second_trades[0]["trade_id"]
+    assert client.get("/api/my/summary").json() == {
+        "order_count": 1,
+        "open_orders": 0,
+        "partially_filled_orders": 1,
+        "filled_orders": 0,
+        "canceled_orders": 0,
+        "trade_count": 1,
+        "total_traded_quantity": 2,
+    }

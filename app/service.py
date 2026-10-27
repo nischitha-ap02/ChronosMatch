@@ -24,15 +24,22 @@ class SimulatorService:
         orders, trades = self.database.load_state()
         self._engine.restore_state(orders, trades)
 
-    def submit_order(self, request: NewOrder) -> SubmitResult:
+    def submit_order(self, request: NewOrder, owner_id: str | None = None) -> SubmitResult:
         with self._lock:
             candidate = self._engine.clone()
             result = candidate.submit_order(request)
-            self._persist_engine_changes(candidate, result.order.order_id, result.trades)
+            self._persist_engine_changes(candidate, result.order.order_id, result.trades, owner_id)
             self._engine = candidate
             return result
 
-    def place_order(self, symbol: str, side: Side, price_ticks: int, quantity: int) -> SubmitResult:
+    def place_order(
+        self,
+        symbol: str,
+        side: Side,
+        price_ticks: int,
+        quantity: int,
+        owner_id: str | None = None,
+    ) -> SubmitResult:
         request = NewOrder(
             order_id=f"O-{uuid4().hex}",
             symbol=symbol,
@@ -40,11 +47,19 @@ class SimulatorService:
             price_ticks=price_ticks,
             quantity=quantity,
         )
-        return self.submit_order(request)
+        return self.submit_order(request, owner_id=owner_id)
 
-    def cancel_order(self, order_id: str, expected_symbol: str | None = None) -> CancelResult:
+    def cancel_order(
+        self,
+        order_id: str,
+        expected_symbol: str | None = None,
+        owner_id: str | None = None,
+    ) -> CancelResult:
         with self._lock:
             current = self._engine.get_order(order_id)
+            if owner_id is not None and self.database.get_order_owner(order_id) != owner_id:
+                reason = "unknown_order" if current is None else "not_owner"
+                return CancelResult(False, current, reason)
             if current is not None and expected_symbol is not None:
                 if current.symbol != expected_symbol:
                     return CancelResult(False, current, "symbol_mismatch")
@@ -71,7 +86,7 @@ class SimulatorService:
     def metrics(self, symbol: str) -> dict[str, object]:
         return self._engine.metrics(symbol)
 
-    def load_demo_data(self, symbol: str) -> dict[str, object]:
+    def load_demo_data(self, symbol: str, owner_id: str | None = None) -> dict[str, object]:
         """Add three real synthetic orders, producing two trades and resting depth."""
         with self._lock:
             candidate = self._engine.clone()
@@ -92,7 +107,12 @@ class SimulatorService:
                 for order_id in touched_ids
                 if (order := candidate.get_order(order_id)) is not None
             )
-            self.database.save_changes(changed_orders, tuple(new_trades))
+            self.database.save_changes(
+                changed_orders,
+                tuple(new_trades),
+                owner_id=owner_id,
+                owned_order_ids=tuple(request.order_id for request in requests) if owner_id else (),
+            )
             self._engine = candidate
             return {
                 "submitted_order_ids": [request.order_id for request in requests],
@@ -129,7 +149,11 @@ class SimulatorService:
         return self.database.latest_benchmark()
 
     def _persist_engine_changes(
-        self, candidate: MatchingEngine, taker_order_id: str, new_trades: tuple[Trade, ...]
+        self,
+        candidate: MatchingEngine,
+        taker_order_id: str,
+        new_trades: tuple[Trade, ...],
+        owner_id: str | None,
     ) -> None:
         affected_ids = {taker_order_id}
         affected_ids.update(trade.maker_order_id for trade in new_trades)
@@ -138,4 +162,9 @@ class SimulatorService:
             for order_id in affected_ids
             if (order := candidate.get_order(order_id)) is not None
         )
-        self.database.save_changes(changed_orders, new_trades)
+        self.database.save_changes(
+            changed_orders,
+            new_trades,
+            owner_id=owner_id,
+            owned_order_ids=(taker_order_id,) if owner_id is not None else (),
+        )

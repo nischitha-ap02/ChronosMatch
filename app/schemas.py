@@ -86,6 +86,16 @@ class MetricsResponse(ResponseModel):
     last_trade_at: datetime | None
 
 
+class CustomerSummaryResponse(ResponseModel):
+    order_count: int
+    open_orders: int
+    partially_filled_orders: int
+    filled_orders: int
+    canceled_orders: int
+    trade_count: int
+    total_traded_quantity: int
+
+
 class HealthResponse(ResponseModel):
     connected: bool
     database_connected: bool

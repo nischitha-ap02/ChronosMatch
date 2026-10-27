@@ -3,27 +3,37 @@ import { apiRequest } from "./api.js";
 import { HelpPage, HomePage, LoginPage, SignupPage } from "./Pages.jsx";
 import TradingDashboard from "./TradingDashboard.jsx";
 
+const customerPages = {
+  "/app": "dashboard",
+  "/trade": "trade",
+  "/market": "market",
+  "/orders": "orders",
+  "/trades": "trades",
+  "/profile": "profile",
+};
+
 function App() {
   const path = window.location.pathname;
   const [user, setUser] = useState(null);
-  const [checkingSession, setCheckingSession] = useState(path === "/app");
+  const protectedPath = Object.prototype.hasOwnProperty.call(customerPages, path);
+  const [checkingSession, setCheckingSession] = useState(protectedPath);
 
   useEffect(() => {
-    if (path !== "/app") return;
+    if (!protectedPath) return;
     apiRequest("/api/auth/me")
       .then(setUser)
       .catch(() => {
-        window.location.replace("/login?next=%2Fapp");
+        window.location.replace("/login?next=" + encodeURIComponent(path));
       })
       .finally(() => setCheckingSession(false));
-  }, [path]);
+  }, [path, protectedPath]);
 
   if (path === "/login") return <LoginPage />;
   if (path === "/signup") return <SignupPage />;
   if (path === "/help") return <HelpPage />;
-  if (path === "/app") {
-    if (checkingSession) return <div className="page-loading">Opening your simulator…</div>;
-    return user ? <TradingDashboard user={user} /> : null;
+  if (protectedPath) {
+    if (checkingSession) return <div className="page-loading" role="status">Opening your simulator...</div>;
+    return user ? <TradingDashboard user={user} page={customerPages[path]} /> : null;
   }
   return <HomePage />;
 }
