@@ -1,8 +1,16 @@
-#Pytest cache
+# Python cache
+__pycache__/
+*.py[cod]
 
+# Pytest cache
 .pytest_cache/
 
-#Virtual environment
+# App cache
+app/__pycache__/
 
+# Tests cache
+tests/__pycache__/
+
+# Virtual environment
 venv/
 .venv/
