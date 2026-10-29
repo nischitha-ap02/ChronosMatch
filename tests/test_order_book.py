@@ -98,6 +98,23 @@ class TestOrderBook(unittest.TestCase):
         book = OrderBook()
         with self.assertRaises(ValueError):
             book.submit_order("B1", None, 100, 5)
+    def test_one_order_matches_multiple_resting_orders(self):
+        book = OrderBook()
+
+        book.submit_order("S1", "SELL", 100, 3)
+        book.submit_order("S2", "SELL", 100, 3)
+
+        trades = book.submit_order("B1", "BUY", 100, 5)
+
+        self.assertEqual(len(trades), 2)
+        self.assertEqual(trades[0].sell_order_id, "S1")
+        self.assertEqual(trades[0].quantity, 3)
+        self.assertEqual(trades[1].sell_order_id, "S2")
+        self.assertEqual(trades[1].quantity, 2)
+
+        self.assertEqual(len(book.sells), 1)
+        self.assertEqual(book.sells[0].order_id, "S2")
+        self.assertEqual(book.sells[0].quantity, 1)
 
 
 if __name__ == "__main__":
