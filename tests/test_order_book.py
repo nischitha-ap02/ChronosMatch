@@ -119,6 +119,7 @@ class TestOrderBook(unittest.TestCase):
 
     def test_best_sell_price_is_matched_first(self):
         book = OrderBook()
+
         book.submit_order("S1", "SELL", 105, 2)
         book.submit_order("S2", "SELL", 100, 2)
 
@@ -128,6 +129,23 @@ class TestOrderBook(unittest.TestCase):
         self.assertEqual(trades[0].sell_order_id, "S2")
         self.assertEqual(trades[0].price, 100)
         self.assertEqual(trades[0].quantity, 1)
+
+    def test_best_buy_price_is_matched_first(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 105, 2)
+        book.submit_order("B2", "BUY", 100, 2)
+
+        trades = book.submit_order("S1", "SELL", 95, 1)
+
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0].buy_order_id, "B1")
+        self.assertEqual(trades[0].price, 105)
+        self.assertEqual(trades[0].quantity, 1)
+
+        self.assertEqual(len(book.buys), 2)
+        self.assertEqual(book.buys[0].order_id, "B1")
+        self.assertEqual(book.buys[0].quantity, 1)
 
 
 if __name__ == "__main__":
