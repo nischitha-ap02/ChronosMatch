@@ -21,36 +21,16 @@ class MatchingEngine:
             if order.side == "BUY"
             else self.buy_orders
         )
+        # TODO: Add your matching loop logic here to process matches 
+        # against opposite_orders and update 'remaining'...
 
-while remaining > 0 and opposite_orders:
-            best = opposite_orders[0]
-
-             # Check whether prices match
+        # If there is still quantity left after matching (or no opposite orders exist),
+        # add the order to the correct order book.
+        if remaining > 0:
+            order.quantity = remaining  # update in case of partial fills
             if order.side == "BUY":
-                if order.price < best["price"]:
-                    break
+                self.buy_orders.append(order)
             else:
-                if order.price > best["price"]:
-                    break
-            
-            quantity = min(
-                remaining,
-                best["quantity"]
-            )
+                self.sell_orders.append(order)
 
-            # Create trade details
-            trade = {
-                "buy_order_id": (
-                    order.order_id
-                    if order.side == "BUY"
-                    else best["order_id"]
-                ),
-                "sell_order_id": (
-                    best["order_id"]
-                    if order.side == "BUY"
-                    else order.order_id
-                ),
-                "price": best["price"],
-                "quantity": quantity
-            }
            
