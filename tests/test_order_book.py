@@ -57,6 +57,22 @@ class TestOrderBook(unittest.TestCase):
         self.assertEqual(trades[0].buy_order_id, "B1")
         self.assertEqual(trades[0].quantity, 1)
 
+    def test_fifo_priority_for_same_sell_price(self):
+        book = OrderBook()
+
+        book.submit_order("S1", "SELL", 100, 2)
+        book.submit_order("S2", "SELL", 100, 2)
+
+        trades = book.submit_order("B1", "BUY", 100, 1)
+
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades[0].sell_order_id, "S1")
+        self.assertEqual(trades[0].quantity, 1)
+
+        self.assertEqual(len(book.sells), 2)
+        self.assertEqual(book.sells[0].order_id, "S1")
+        self.assertEqual(book.sells[0].quantity, 1)
+
     def test_duplicate_order_id_is_rejected(self):
         book = OrderBook()
         book.submit_order("B1", "BUY", 100, 5)
