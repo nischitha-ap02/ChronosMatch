@@ -11,8 +11,7 @@ class Order:
     timestamp: float = field(default_factory=time.time)
 
     def __post_init__(self):
-        self.side = self.side.upper()
-
+        self.side = self.side.upper()     
         if self.side not in ("BUY", "SELL"):
             raise ValueError("Side must be BUY or SELL")
             
