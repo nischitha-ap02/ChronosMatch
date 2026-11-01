@@ -1,4 +1,3 @@
-
 import unittest
 
 from src.order_book import OrderBook
@@ -22,6 +21,15 @@ class TestOrderBook(unittest.TestCase):
 
         self.assertEqual(len(book.buys), 1)
         self.assertEqual(book.buys[0].quantity, 6)
+
+    def test_partial_fill_keeps_remaining_sell_quantity(self):
+        book = OrderBook()
+        book.submit_order("S1", "SELL", 100, 10)
+        book.submit_order("B1", "BUY", 100, 4)
+
+        self.assertEqual(len(book.sells), 1)
+        self.assertEqual(book.sells[0].order_id, "S1")
+        self.assertEqual(book.sells[0].quantity, 6)
 
     def test_non_matching_orders_remain_open(self):
         book = OrderBook()
@@ -59,7 +67,6 @@ class TestOrderBook(unittest.TestCase):
 
     def test_fifo_priority_for_same_sell_price(self):
         book = OrderBook()
-
         book.submit_order("S1", "SELL", 100, 2)
         book.submit_order("S2", "SELL", 100, 2)
 
@@ -117,7 +124,6 @@ class TestOrderBook(unittest.TestCase):
 
     def test_one_order_matches_multiple_resting_orders(self):
         book = OrderBook()
-
         book.submit_order("S1", "SELL", 100, 3)
         book.submit_order("S2", "SELL", 100, 3)
 
@@ -135,7 +141,6 @@ class TestOrderBook(unittest.TestCase):
 
     def test_best_sell_price_is_matched_first(self):
         book = OrderBook()
-
         book.submit_order("S1", "SELL", 105, 2)
         book.submit_order("S2", "SELL", 100, 2)
 
@@ -148,7 +153,6 @@ class TestOrderBook(unittest.TestCase):
 
     def test_best_buy_price_is_matched_first(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 105, 2)
         book.submit_order("B2", "BUY", 100, 2)
 
