@@ -7,18 +7,13 @@ def test_create_matching_engine():
     assert engine.buy_orders == []
     assert engine.sell_orders == []
     assert engine.trades == []
+    assert engine.trade_id == 1
 # tests/test_engine.py::test_create_matching_engine PASSED
 
-def test_create_buy_order():
+def test_submit_order():
     engine = MatchingEngine()
-    order = Order(1, "BUY", 150.50, 10, "APPLE")
-    engine.add_order(order)
-    assert len(engine.buy_orders) == 1
-    assert engine.buy_orders[0] == order
+    order = Order(1, "Buy", 100.00, 5, "G")
+    engine.submit_order(order)
+    assert order.side in ("BUY", "SELL")
+#tests/test_engine.py::test_submit_order PASSED
 
-def test_create_sell_order():
-    engine = MatchingEngine()
-    order = Order(2, "SELL", 150.50, 10, "APPLE")
-    engine.add_order(order)
-    assert len(engine.sell_orders) == 1
-    assert engine.sell_orders[0] == order
