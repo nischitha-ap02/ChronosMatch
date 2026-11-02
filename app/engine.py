@@ -8,29 +8,34 @@ class MatchingEngine:
         self.sell_orders = []
         #store Completed trades
         self.trades = []
+        self.trade_id = 1
 
-    def add_order(self, order: Order):
+    def submit_order(self, order):
+        if order.side == "BUY":
+            self.match_buy(order)
+        else:
+            self.match_sell(order)
+#BUY Matching with Total Budget
+    
+    def match_buy(self, buy):
+        while buy.quantity > 0 and self.sell_orders:
+            self.sell_orders.sort(
+                key=lambda x: (x.price, x.timestamp)
+            )
+            sell = self.sell_orders[0]
+            if buy.price < sell.price:
+                break
+            #calculate matching quantity
+            quantity_to_trade = min(
+                buy.quantity, 
+                sell.quantity
+                )
+            if quantity_to_trade <= 0:
+                break
+            self.execute_trade(buy, sell)
+            budget -= quantity_to_trade * sell.price
+            if sell.quantity == 0:
+                self.sell_orders.pop(0)
+            if buy.quantity > 0:
+                self.buy_orders.append(buy)
 
-        # Remaining quantity to be matched
-        remaining = order.quantity
-
-        # If BUY, find SELL orders.
-        # If SELL, find BUY orders
-        opposite_orders = (
-            self.sell_orders
-            if order.side == "BUY"
-            else self.buy_orders
-        )
-        # TODO: Add your matching loop logic here to process matches 
-        # against opposite_orders and update 'remaining'...
-
-        # If there is still quantity left after matching (or no opposite orders exist),
-        # add the order to the correct order book.
-        if remaining > 0:
-            order.quantity = remaining  # update in case of partial fills
-            if order.side == "BUY":
-                self.buy_orders.append(order)
-            else:
-                self.sell_orders.append(order)
-
-           
