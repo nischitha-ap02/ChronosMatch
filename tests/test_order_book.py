@@ -1,3 +1,4 @@
+
 import unittest
 
 from src.order_book import OrderBook
@@ -141,24 +142,20 @@ class TestOrderBook(unittest.TestCase):
 
     def test_one_sell_order_matches_multiple_buy_orders(self):
         book = OrderBook()
-
         book.submit_order("B1", "BUY", 105, 3)
         book.submit_order("B2", "BUY", 100, 3)
 
         trades = book.submit_order("S1", "SELL", 95, 5)
 
         self.assertEqual(len(trades), 2)
-
         self.assertEqual(trades[0].buy_order_id, "B1")
         self.assertEqual(trades[0].quantity, 3)
-
         self.assertEqual(trades[1].buy_order_id, "B2")
         self.assertEqual(trades[1].quantity, 2)
 
         self.assertEqual(len(book.buys), 1)
         self.assertEqual(book.buys[0].order_id, "B2")
         self.assertEqual(book.buys[0].quantity, 1)
-
         self.assertEqual(len(book.sells), 0)
 
     def test_best_sell_price_is_matched_first(self):
@@ -188,6 +185,47 @@ class TestOrderBook(unittest.TestCase):
         self.assertEqual(len(book.buys), 2)
         self.assertEqual(book.buys[0].order_id, "B1")
         self.assertEqual(book.buys[0].quantity, 1)
+
+    # Order cancellation tests
+
+    def test_cancel_open_buy_order(self):
+        book = OrderBook()
+        book.submit_order("B1", "BUY", 100, 5)
+
+        result = book.cancel_order("B1")
+
+        self.assertTrue(result)
+        self.assertEqual(len(book.buys), 0)
+        self.assertNotIn("B1", book.order_ids)
+
+    def test_cancel_open_sell_order(self):
+        book = OrderBook()
+        book.submit_order("S1", "SELL", 100, 5)
+
+        result = book.cancel_order("S1")
+
+        self.assertTrue(result)
+        self.assertEqual(len(book.sells), 0)
+        self.assertNotIn("S1", book.order_ids)
+
+    def test_cancel_nonexistent_order(self):
+        book = OrderBook()
+
+        result = book.cancel_order("UNKNOWN")
+
+        self.assertFalse(result)
+
+    def test_cancelled_order_id_can_be_reused(self):
+        book = OrderBook()
+        book.submit_order("B1", "BUY", 100, 5)
+
+        self.assertTrue(book.cancel_order("B1"))
+
+        book.submit_order("B1", "BUY", 105, 3)
+
+        self.assertEqual(len(book.buys), 1)
+        self.assertEqual(book.buys[0].order_id, "B1")
+        self.assertEqual(book.buys[0].price, 105)
 
 
 if __name__ == "__main__":

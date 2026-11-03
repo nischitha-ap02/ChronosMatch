@@ -1,3 +1,4 @@
+
 from dataclasses import dataclass
 
 
@@ -108,3 +109,20 @@ class OrderBook:
             own_book.append(incoming)
 
         return self.trades[first_trade_index:]
+
+    def cancel_order(self, order_id):
+        """Cancel an open order by its ID."""
+
+        for order in self.buys:
+            if order.order_id == order_id:
+                self.buys.remove(order)
+                self.order_ids.remove(order_id)
+                return True
+
+        for order in self.sells:
+            if order.order_id == order_id:
+                self.sells.remove(order)
+                self.order_ids.remove(order_id)
+                return True
+
+        return False
