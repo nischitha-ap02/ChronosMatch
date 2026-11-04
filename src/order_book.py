@@ -126,3 +126,23 @@ class OrderBook:
                 return True
 
         return False
+
+    def get_summary(self):
+        """Return a summary of pending buy and sell orders."""
+
+        return {
+            "best_buy_price": max(
+                (order.price for order in self.buys),
+                default=None,
+            ),
+            "best_sell_price": min(
+                (order.price for order in self.sells),
+                default=None,
+            ),
+            "total_buy_quantity": sum(
+                order.quantity for order in self.buys
+            ),
+            "total_sell_quantity": sum(
+                order.quantity for order in self.sells
+            ),
+        }

@@ -227,6 +227,46 @@ class TestOrderBook(unittest.TestCase):
         self.assertEqual(book.buys[0].order_id, "B1")
         self.assertEqual(book.buys[0].price, 105)
 
+    # Order book summary tests
+
+    def test_summary_returns_best_prices_and_total_quantities(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 100, 5)
+        book.submit_order("B2", "BUY", 105, 3)
+        book.submit_order("S1", "SELL", 110, 4)
+        book.submit_order("S2", "SELL", 108, 6)
+
+        summary = book.get_summary()
+
+        self.assertEqual(summary["best_buy_price"], 105)
+        self.assertEqual(summary["best_sell_price"], 108)
+        self.assertEqual(summary["total_buy_quantity"], 8)
+        self.assertEqual(summary["total_sell_quantity"], 10)
+
+    def test_summary_for_empty_order_book(self):
+        book = OrderBook()
+
+        summary = book.get_summary()
+
+        self.assertIsNone(summary["best_buy_price"])
+        self.assertIsNone(summary["best_sell_price"])
+        self.assertEqual(summary["total_buy_quantity"], 0)
+        self.assertEqual(summary["total_sell_quantity"], 0)
+
+    def test_summary_after_partial_execution(self):
+        book = OrderBook()
+
+        book.submit_order("B1", "BUY", 100, 10)
+        book.submit_order("S1", "SELL", 100, 4)
+
+        summary = book.get_summary()
+
+        self.assertEqual(summary["total_buy_quantity"], 6)
+        self.assertEqual(summary["total_sell_quantity"], 0)
+        self.assertEqual(summary["best_buy_price"], 100)
+        self.assertIsNone(summary["best_sell_price"])
+
 
 if __name__ == "__main__":
     unittest.main()
