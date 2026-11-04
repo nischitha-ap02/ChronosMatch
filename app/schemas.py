@@ -1,12 +1,13 @@
 """Explicit HTTP request and response schemas."""
 
-from datetime import datetime
+from datetime import date, datetime
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .order import OrderStatus, Side
+from .auth import UserRole
+from .order import OrderStatus, OrderType, Side
 
 
 class RequestModel(BaseModel):
@@ -20,14 +21,24 @@ class ResponseModel(BaseModel):
 class OrderCreate(RequestModel):
     symbol: str = Field(min_length=1, max_length=8)
     side: Side
-    price_ticks: int = Field(gt=0, strict=True, le=9_223_372_036_854_775_807)
+    order_type: OrderType = OrderType.LIMIT
+    price_ticks: int | None = Field(default=None, gt=0, strict=True, le=9_223_372_036_854_775_807)
     quantity: int = Field(gt=0, strict=True, le=9_223_372_036_854_775_807)
+
+    @model_validator(mode="after")
+    def _price_matches_order_type(self) -> "OrderCreate":
+        if self.order_type is OrderType.LIMIT and self.price_ticks is None:
+            raise ValueError("price_ticks is required for a limit order")
+        if self.order_type is OrderType.MARKET and self.price_ticks is not None:
+            raise ValueError("a market order does not take price_ticks")
+        return self
 
 
 class OrderResponse(ResponseModel):
     order_id: str
     symbol: str
     side: Side
+    order_type: OrderType = OrderType.LIMIT
     price_ticks: int
     original_quantity: int
     filled_quantity: int
@@ -94,6 +105,52 @@ class CustomerSummaryResponse(ResponseModel):
     canceled_orders: int
     trade_count: int
     total_traded_quantity: int
+
+
+class CustomerSideActivityResponse(ResponseModel):
+    orders: int
+    executions: int
+    executed_quantity: int
+
+
+class CustomerVolumeBucketResponse(ResponseModel):
+    bucket_start: date
+    trade_count: int
+    traded_quantity: int
+
+
+class CustomerAnalyticsResponse(ResponseModel):
+    symbol: str | None
+    period_start: datetime
+    period_end: datetime
+    interval: Literal["day", "week"]
+    summary: CustomerSummaryResponse
+    order_status_distribution: dict[str, int]
+    side_activity: dict[Literal["buy", "sell"], CustomerSideActivityResponse]
+    volume_series: list[CustomerVolumeBucketResponse]
+    recent_orders: list[OrderResponse]
+    recent_trades: list[TradeResponse]
+
+
+class AdminSummaryResponse(ResponseModel):
+    customer_accounts: int
+    suspended_customers: int = 0
+    admin_accounts: int
+    total_orders: int
+    active_orders: int
+    total_trades: int
+    filled_orders: int
+    canceled_orders: int
+    database_connected: bool
+    engine_ready: bool
+    supported_symbols: list[str]
+
+
+class AdminPageResponse(ResponseModel):
+    items: list[dict[str, Any]]
+    total: int
+    page: int
+    page_size: int
 
 
 class HealthResponse(ResponseModel):
@@ -172,3 +229,91 @@ class AuthUserResponse(ResponseModel):
     user_id: str
     display_name: str
     email: str
+    role: UserRole
+    created_at: datetime | None = None
+
+
+class ProfileUpdate(RequestModel):
+    display_name: str | None = Field(default=None, min_length=2, max_length=50)
+    email: str | None = Field(default=None, min_length=5, max_length=254)
+    current_password: str | None = Field(default=None, min_length=8, max_length=128, repr=False)
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_display_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Name must contain at least 2 characters")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str | None) -> str | None:
+        return _normalize_email(value) if value is not None else None
+
+    @model_validator(mode="after")
+    def require_supported_values(self):
+        profile_fields = self.model_fields_set & {"display_name", "email"}
+        if not profile_fields:
+            raise ValueError("Provide a display_name or email to update")
+        if any(getattr(self, name) is None for name in self.model_fields_set):
+            raise ValueError("Profile fields cannot be null")
+        if "email" in profile_fields and not self.current_password:
+            raise ValueError("Enter your current password to change your email")
+        if "current_password" in self.model_fields_set and "email" not in profile_fields:
+            raise ValueError("Current password is only used to confirm an email change")
+        return self
+
+
+class PaperOrderCreate(RequestModel):
+    symbol: str = Field(min_length=1, max_length=12)
+    action: Literal["OPEN_LONG", "OPEN_SHORT"]
+    order_type: Literal["MARKET", "LIMIT"]
+    quantity: int = Field(gt=0, strict=True, le=1_000_000)
+    limit_price: float | None = Field(default=None, gt=0, le=1_000_000_000_000, allow_inf_nan=False)
+    idempotency_key: str = Field(min_length=16, max_length=80)
+
+    @model_validator(mode="after")
+    def validate_price_for_order_type(self):
+        if self.order_type == "LIMIT" and self.limit_price is None:
+            raise ValueError("limit_price is required for a limit order")
+        if self.order_type == "MARKET" and self.limit_price is not None:
+            raise ValueError("market orders must not include limit_price")
+        return self
+
+
+class PaperPositionClose(RequestModel):
+    quantity: int = Field(gt=0, strict=True, le=1_000_000)
+    idempotency_key: str = Field(min_length=16, max_length=80)
+
+
+class WatchlistItemCreate(RequestModel):
+    symbol: str = Field(min_length=1, max_length=12)
+
+
+class PaperStartingBalancesUpdate(RequestModel):
+    inr: float = Field(gt=0, le=1_000_000_000_000_000, allow_inf_nan=False)
+    usd: float = Field(gt=0, le=1_000_000_000_000_000, allow_inf_nan=False)
+
+
+class PaperAccountResponse(ResponseModel):
+    account_id: str
+    account_type: Literal["PAPER"]
+    currency: Literal["INR", "USD"]
+    initial_balance: float
+    available_cash: float
+    reserved_cash: float
+    collateral: float
+    long_market_value: float
+    short_liability: float
+    total_equity: float
+    realized_pnl: float
+    unrealized_pnl: float
+    total_pnl: float
+    positions: list[dict[str, Any]]
+    version: int
+    created_at: datetime
+    updated_at: datetime
+    execution_model: str

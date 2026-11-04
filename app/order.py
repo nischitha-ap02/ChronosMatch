@@ -12,6 +12,13 @@ class Side(str, Enum):
     SELL = "sell"
 
 
+class OrderType(str, Enum):
+    """How an order is priced: at a limit or at whatever the book offers."""
+
+    LIMIT = "limit"
+    MARKET = "market"
+
+
 class OrderStatus(str, Enum):
     """Lifecycle state of an accepted order."""
 
@@ -33,6 +40,7 @@ class NewOrder:
     price_ticks: int
     quantity: int
     symbol: str = "DEFAULT"
+    order_type: OrderType = OrderType.LIMIT
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +58,7 @@ class Order:
     status: OrderStatus
     created_at: datetime
     updated_at: datetime
+    order_type: OrderType = OrderType.LIMIT
 
 
 @dataclass(frozen=True, slots=True)

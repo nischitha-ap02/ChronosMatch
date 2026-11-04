@@ -94,7 +94,7 @@ function AccountPage({ mode }) {
         body: JSON.stringify(body),
       });
       const requestedDestination = new URLSearchParams(window.location.search).get("next");
-      const allowedDestinations = ["/app", "/trade", "/market", "/orders", "/trades", "/profile"];
+      const allowedDestinations = ["/app", "/terminal", "/trade", "/market", "/orders", "/trades", "/profile"];
       window.location.assign(allowedDestinations.includes(requestedDestination) ? requestedDestination : "/app");
     } catch (cause) {
       setError(cause.message || "We couldn’t complete that request.");
@@ -137,6 +137,57 @@ export function SignupPage() {
   return <AccountPage mode="signup" />;
 }
 
+export function AdminLoginPage() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const admin = await apiRequest("/api/admin/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      if (admin.role !== "ADMIN") {
+        throw new Error("This sign-in is for provisioned administrators only.");
+      }
+      window.location.assign("/admin");
+    } catch (cause) {
+      setError(cause.message || "Administrator sign-in failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="auth-shell">
+      <PublicHeader />
+      <main className="auth-main">
+        <a className="back-link" href="/">← Back home</a>
+        <section className="auth-card">
+          <div className="auth-mark">C</div>
+          <span className="auth-kicker">PROTECTED ADMINISTRATOR ACCOUNT</span>
+          <h1>Administrator sign in</h1>
+          <p>Use the account provisioned for this local simulator.</p>
+          {error && <div className="form-alert" role="alert">{error}</div>}
+          <form className="account-form" onSubmit={submit}>
+            <label>Email address<input type="email" autoComplete="username" required maxLength="254" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Administrator email" /></label>
+            <label>Password<input type="password" autoComplete="current-password" required minLength="8" maxLength="128" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Administrator password" /></label>
+            <button className="site-button account-submit" type="submit" disabled={busy}>{busy ? "Please wait…" : "Sign in as administrator"}<span aria-hidden="true">→</span></button>
+          </form>
+          <div className="auth-switch"><a href="/login">Customer sign in</a> · <a href="/help">Help</a></div>
+          <p className="auth-local-note">Customer registration cannot create an administrator account.</p>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
+
 export function HelpPage() {
   return (
     <div className="site-shell">
@@ -144,156 +195,167 @@ export function HelpPage() {
       <PublicHeader active="help" />
       <main className="help-main" id="help-content" aria-labelledby="help-title">
         <header className="help-intro" id="help-top">
-          <span className="hero-kicker"><i /> CUSTOMER GUIDE</span>
-          <h1 id="help-title">ChronosMatch help</h1>
-          <p>ChronosMatch is an educational trading simulator. It is not a real stock exchange, brokerage, or financial service. Orders use fictional data, and price ticks are abstract units rather than currency or real market quotes.</p>
+          <span className="hero-kicker"><i /> PROFESSIONAL PLATFORM GUIDE</span>
+          <h1 id="help-title">ChronosMatch Knowledge Base &amp; Guide</h1>
+          <p>
+            ChronosMatch is an advanced stock market monitoring, technical analysis, and paper trading web terminal. It integrates real-world market data for Indian (NSE) and US (NASDAQ) equities while simulating all orders and positions with virtual capital. No real-money trading or broker connections are used.
+          </p>
           <div className="help-actions help-intro-actions">
-            <a className="site-button" href="/login">Sign in</a>
-            <a className="site-button site-button-secondary" href="/signup">Create an account</a>
+            <a className="site-button" href="/terminal">Open Trading Terminal</a>
+            <a className="site-button site-button-secondary" href="/market">Market Overview</a>
           </div>
         </header>
 
         <nav className="help-toc" aria-label="Help topics">
-          <h2>On this page</h2>
-          <a href="#sign-in-navigation">Sign in and navigate</a>
-          <a href="#buy-limit-orders">Place a BUY order</a>
-          <a href="#sell-limit-orders">Place a SELL order</a>
-          <a href="#understand-order-book">Understand the order book</a>
-          <a href="#order-statuses">Order statuses</a>
-          <a href="#orders-and-trades">Orders and trades</a>
-          <a href="#profile-and-analytics">Profile and dashboard metrics</a>
-          <a href="#common-questions">FAQs</a>
-          <a href="#troubleshooting">Troubleshooting</a>
+          <h2>Topics in this Guide</h2>
+          <a href="#overview">1. Platform Purpose &amp; Architecture</a>
+          <a href="#real-market-data">2. Real Stock Market Data &amp; Providers</a>
+          <a href="#charts-and-indicators">3. Charts &amp; Technical Indicators</a>
+          <a href="#paper-trading-engine">4. Paper Trading Engine &amp; Balances</a>
+          <a href="#long-and-short">5. Going Long vs. Short Selling</a>
+          <a href="#order-types">6. Market vs. Limit Orders</a>
+          <a href="#portfolio-analytics">7. Portfolio Analytics &amp; Risk Metrics</a>
+          <a href="#admin-console">8. Administrator Console</a>
+          <a href="#faq">9. Frequently Asked Questions</a>
         </nav>
 
-        <section className="help-card" id="sign-in-navigation" aria-labelledby="sign-in-heading">
-          <span className="help-step">01 · GETTING STARTED</span>
-          <h2 id="sign-in-heading">Sign in and find your way around</h2>
-          <ol className="help-steps">
-            <li>From the home page, choose <a href="/login">Sign in</a> if you already have a local account, or <a href="/signup">Create an account</a> to register.</li>
-            <li>After sign-in or sign-up succeeds, ChronosMatch opens the simulator dashboard at <code>/app</code>.</li>
-            <li>If you open the simulator while signed out, you are sent to the sign-in page first. After signing in, you return to the simulator.</li>
-            <li>Use the symbol selector to choose a practice market. The logo returns home; Help opens this guide; Sign out ends your session and returns you home.</li>
-          </ol>
-          <p className="help-note-inline">Accounts on one local installation share the same practice order book. Submitted orders and personal activity history are associated with the signed-in account that placed them.</p>
-        </section>
-
-        <section className="help-card" id="buy-limit-orders" aria-labelledby="buy-heading">
-          <span className="help-step">02 · BUY</span>
-          <h2 id="buy-heading">Place a BUY limit order</h2>
-          <p>A BUY limit order sets the highest price in ticks you are willing to pay. It does not promise that a trade will happen.</p>
-          <ol className="help-steps">
-            <li>Open the <a href="/app">simulator</a> and choose a symbol from the selector.</li>
-            <li>Select <b>Buy</b> in the order form.</li>
-            <li>Enter a positive whole-number price in ticks and a positive whole-number quantity.</li>
-            <li>Select <b>Submit buy order</b>. If the best ask is at or below your limit, the order can match immediately. Trades execute at the resting sell order's price.</li>
-            <li>If no ask is low enough, your order stays active on the buy side of the book. If only part matches, the unfilled remainder stays active.</li>
-          </ol>
-          <div className="help-example"><b>Fictional example:</b> the best ask is 100 ticks for 4 units. A BUY limit for 2 units at 101 ticks crosses it, so 2 units trade at 100 ticks. The seller has 2 units left.</div>
-        </section>
-
-        <section className="help-card" id="sell-limit-orders" aria-labelledby="sell-heading">
-          <span className="help-step">03 · SELL</span>
-          <h2 id="sell-heading">Place a SELL limit order</h2>
-          <p>A SELL limit order sets the lowest price in ticks you are willing to accept. It does not promise that a trade will happen.</p>
-          <ol className="help-steps">
-            <li>Open the <a href="/app">simulator</a> and choose a symbol from the selector.</li>
-            <li>Select <b>Sell</b> in the order form.</li>
-            <li>Enter a positive whole-number price in ticks and a positive whole-number quantity.</li>
-            <li>Select <b>Submit sell order</b>. If the best bid is at or above your limit, the order can match immediately. Trades execute at the resting buy order's price.</li>
-            <li>If no bid is high enough, your order stays active on the sell side of the book. If only part matches, the unfilled remainder stays active.</li>
-          </ol>
-          <div className="help-example"><b>Fictional example:</b> the best bid is 100 ticks for 3 units. A SELL limit for 2 units at 99 ticks crosses it, so 2 units trade at 100 ticks. The buyer has 1 unit left.</div>
-        </section>
-
-        <section className="help-card" id="understand-order-book" aria-labelledby="book-heading">
-          <span className="help-step">04 · ORDER BOOK</span>
-          <h2 id="book-heading">Understand bids, asks, and matching</h2>
+        <section className="help-card" id="overview">
+          <span className="help-step">01 · ARCHITECTURE &amp; SCOPE</span>
+          <h2>Platform Purpose &amp; Simulation Scope</h2>
+          <p>
+            ChronosMatch bridges the gap between real financial market feeds and simulated order execution. Customers practice market timing, charting strategies, and risk management with virtual currency without risking real funds.
+          </p>
           <ul className="help-facts">
-            <li><b>Bid:</b> a buy order. The <b>best bid</b> is the highest active buy price.</li>
-            <li><b>Ask:</b> a sell order. The <b>best ask</b> is the lowest active sell price.</li>
-            <li><b>Price priority:</b> the best eligible price is considered first: lowest ask for a buyer, highest bid for a seller.</li>
-            <li><b>Time priority:</b> at the same price, the order that arrived first is matched first (FIFO).</li>
-            <li><b>Trade match:</b> a buy can match when its limit is at least the best ask; a sell can match when its limit is at most the best bid. The simulator records each fill at the resting order's price.</li>
+            <li><b>Real Stock Prices:</b> Quotations and OHLCV history reflect actual publicly traded companies.</li>
+            <li><b>Simulated Funds:</b> New accounts start with configurable virtual funds (₹10,00,000 for INR accounts, $100,000 for USD accounts).</li>
+            <li><b>Local &amp; Secure:</b> Runs locally with MongoDB persistence and role-based access control.</li>
           </ul>
+        </section>
+
+        <section className="help-card" id="real-market-data">
+          <span className="help-step">02 · MARKET FEEDS</span>
+          <h2>Real Stock Market Data Integration</h2>
+          <p>
+            The backend integrates external provider feeds (Twelve Data REST API) and maintains a verified historical snapshot cache for resilient offline and disconnected operation.
+          </p>
           <div className="help-table-wrap">
-            <table className="help-data-table" aria-label="Fictional order book example">
-              <caption>Fictional DEMO book before a trade (price ticks)</caption>
-              <thead><tr><th scope="col">Side</th><th scope="col">Price</th><th scope="col">Quantity</th><th scope="col">Meaning</th></tr></thead>
+            <table className="help-data-table">
+              <thead>
+                <tr><th>Exchange</th><th>Region</th><th>Supported Equities</th><th>Base Currency</th></tr>
+              </thead>
               <tbody>
-                <tr><th scope="row">Ask</th><td>102</td><td>5</td><td>Lowest sell offer: best ask</td></tr>
-                <tr><th scope="row">Bid</th><td>100</td><td>3</td><td>Highest buy offer: best bid</td></tr>
+                <tr><td>NSE</td><td>India</td><td>RELIANCE, TCS, INFY, HDFCBANK, ICICIBANK, SBIN, WIPRO, ITC</td><td>INR (₹)</td></tr>
+                <tr><td>NASDAQ</td><td>United States</td><td>AAPL, MSFT, TSLA, NVDA, AMZN, GOOGL, META</td><td>USD ($)</td></tr>
               </tbody>
             </table>
           </div>
-          <p className="help-note-inline">A BUY limit at 101 does not match the 102 ask; it rests as a bid. A BUY limit at 102 can match the resting ask at 102. Each symbol has its own separate book.</p>
+          <p className="help-note-inline">
+            Feed statuses (real-time, delayed 15-min, EOD, or offline cache) are honestly displayed in the terminal ticker bar. Random or fabricated market prices are never generated.
+          </p>
         </section>
 
-        <section className="help-card" id="order-statuses" aria-labelledby="statuses-heading">
-          <span className="help-step">05 · ORDER LIFECYCLE</span>
-          <h2 id="statuses-heading">Order statuses</h2>
-          <div className="help-table-wrap">
-            <table className="help-data-table" aria-label="Order status definitions">
-              <thead><tr><th scope="col">Status</th><th scope="col">What it means</th><th scope="col">Can it still be canceled?</th></tr></thead>
-              <tbody>
-                <tr><th scope="row">Open</th><td>Accepted and waiting in the book; none has filled yet.</td><td>Yes.</td></tr>
-                <tr><th scope="row">Partially filled</th><td>Some units traded; the remaining quantity is still active.</td><td>Yes, for the remaining quantity.</td></tr>
-                <tr><th scope="row">Filled</th><td>The full order quantity traded.</td><td>No; it is no longer active.</td></tr>
-                <tr><th scope="row">Canceled</th><td>The active remainder was canceled.</td><td>No; it is already canceled.</td></tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="help-note-inline"><b>Rejected:</b> the application does not save a rejected order status. If input is invalid or a request cannot be accepted, it shows an error and no accepted order is added to the book.</p>
+        <section className="help-card" id="charts-and-indicators">
+          <span className="help-step">03 · TECHNICAL ANALYSIS</span>
+          <h2>Professional Candlestick Charts &amp; Indicators</h2>
+          <p>
+            The trading terminal is powered by TradingView Lightweight Charts with crosshairs, panning, zooming, and volume histograms.
+          </p>
+          <ul className="help-facts">
+            <li><b>Timeframes:</b> 1m, 5m, 15m, 30m, 1h, 4h, 1D, 1W, 1M.</li>
+            <li><b>SMA 20:</b> 20-period Simple Moving Average (Yellow line) to identify baseline price trend.</li>
+            <li><b>EMA 20:</b> 20-period Exponential Moving Average (Cyan line) weighting recent price action.</li>
+            <li><b>Bollinger Bands:</b> 20-period SMA with ±2 standard deviation bands (Purple) tracking volatility.</li>
+            <li><b>RSI 14:</b> Relative Strength Index oscillating between 0–100 with overbought (70) and oversold (30) reference levels.</li>
+            <li><b>MACD (12, 26, 9):</b> Moving Average Convergence Divergence with signal line and histogram sparkline.</li>
+          </ul>
         </section>
 
-        <section className="help-card" id="orders-and-trades" aria-labelledby="orders-heading">
-          <span className="help-step">06 · REVIEW ACTIVITY</span>
-          <h2 id="orders-heading">View orders, cancel, and review trades</h2>
-          <ol className="help-steps">
-            <li>Open <a href="/orders">My orders</a> and choose the symbol you want to review. This page lists the order history associated with your signed-in account and lets you filter by status.</li>
-            <li>Choose <b>Cancel</b> beside your open or partially filled order. For a partially filled order, only its remaining quantity is canceled.</li>
-            <li>Filled and canceled orders remain in your history but cannot be canceled again. The shared book shows currently resting market liquidity.</li>
-            <li>Open <a href="/trades">My trades</a> for executions involving your orders. Use <a href="/market">Market</a> to see recent market-wide executions for the selected symbol.</li>
-            <li>Use <b>Refresh</b> to request the current view immediately. Market and account pages also refresh automatically.</li>
-          </ol>
+        <section className="help-card" id="paper-trading-engine">
+          <span className="help-step">04 · SIMULATOR ENGINE</span>
+          <h2>Virtual Balance &amp; Paper Trading Engine</h2>
+          <p>
+            The paper trading engine simulates order execution with atomic MongoDB balance updates:
+          </p>
+          <ul className="help-facts">
+            <li><b>Starting Balance:</b> Configurable by admin (Default: ₹10,00,000 or $100,000).</li>
+            <li><b>Available Cash:</b> Uncommitted virtual currency ready for new positions.</li>
+            <li><b>Reserved Cash:</b> Funds held for open limit orders.</li>
+            <li><b>Net Equity:</b> Cash + Long Market Value - Short Liability.</li>
+          </ul>
         </section>
 
-        <section className="help-card" id="profile-and-analytics" aria-labelledby="profile-heading">
-          <span className="help-step">07 · YOUR ACCOUNT AND SUMMARY</span>
-          <h2 id="profile-heading">Customer profile and analytics</h2>
+        <section className="help-card" id="long-and-short">
+          <span className="help-step">05 · POSITION DYNAMICS</span>
+          <h2>Long vs. Short Selling Mechanics</h2>
           <div className="help-columns">
-            <div><h3>Account profile</h3><p>Open <a href="/profile">Profile &amp; analytics</a> to view the display name and email used by your local simulator account. Use <b>Sign out</b> in the portal header to end the session; sign out returns you to the home page.</p></div>
-            <div><h3>Activity analytics</h3><p>The profile page shows persisted totals for your orders by status, trades involving your orders, and executed quantity. The dashboard and Market page show the selected symbol’s best bid and best ask. The simulator does not calculate cash balance or profit and loss.</p></div>
+            <div>
+              <h3>Long (Buy) Positions</h3>
+              <p>
+                Expects the stock price to rise. Capital is deducted from available cash. Unrealized profit increases as the market quote climbs above the entry price.
+              </p>
+            </div>
+            <div>
+              <h3>Short (Sell) Positions</h3>
+              <p>
+                Expects the stock price to decline. ChronosMatch simulates borrowing shares, requiring 150% collateral in virtual cash. If the price falls, covering (closing) the position realizes a profit.
+              </p>
+            </div>
           </div>
         </section>
 
-        <section className="help-card" id="common-questions" aria-labelledby="faq-heading">
-          <span className="help-step">08 · FAQs</span>
-          <h2 id="faq-heading">Common questions</h2>
-          <div className="help-faq">
-            <details><summary>Why is my order still open?</summary><p>It has not found an eligible order on the other side at your limit price. It remains active in the shared practice book until it matches or you cancel it.</p></details>
-            <details><summary>What happens when an order is partially filled?</summary><p>The matched quantity is recorded as a trade. The remaining quantity stays active and can still match later or be canceled.</p></details>
-            <details><summary>Why did my order submission fail?</summary><p>Check that you are signed in, selected a supported symbol, and entered a positive whole-number price and quantity. Read the message shown above the dashboard; a failed request is not an accepted order.</p></details>
-            <details><summary>Why can’t I cancel an order?</summary><p>Only active open or partially filled orders can be canceled. A filled or already canceled order is no longer active. If it was partially filled, cancellation applies only to the unfilled remainder.</p></details>
-            <details><summary>Can I see another account’s private history?</summary><p>No. The market book and market-wide trade feed are shared, while My orders, My trades, cancellation, and the profile totals are limited to activity attributed to your signed-in account. Older records created before account attribution may not appear in personal history.</p></details>
-          </div>
-        </section>
-
-        <section className="help-card" id="troubleshooting" aria-labelledby="troubleshooting-heading">
-          <span className="help-step">09 · TROUBLESHOOTING</span>
-          <h2 id="troubleshooting-heading">If something does not look right</h2>
+        <section className="help-card" id="order-types">
+          <span className="help-step">06 · ORDER EXECUTION</span>
+          <h2>Market Orders vs. Limit Orders</h2>
           <ul className="help-facts">
-            <li><b>Sign-in returns you to the login page:</b> sign in again; your session may have expired.</li>
-            <li><b>The order form shows an error:</b> check the selected symbol and make sure price and quantity are positive whole numbers.</li>
-            <li><b>No trade appears:</b> compare your limit price with the best price on the opposite side. A non-crossing order normally stays open.</li>
-            <li><b>Your order is not in My orders:</b> confirm the selected symbol and account. Existing records from before account-specific history was added may not be attributed to an account.</li>
-            <li><b>The connection indicator is unavailable:</b> use Refresh and try again. If it persists, sign out and back in; the service may be temporarily unavailable.</li>
+            <li><b>Market Order:</b> Fills immediately at the server reference market price.</li>
+            <li><b>Limit Order:</b> Specifies a maximum buy price or minimum sell price. The order rests on the backend and triggers a fill when market quotes cross the limit threshold.</li>
           </ul>
+        </section>
+
+        <section className="help-card" id="portfolio-analytics">
+          <span className="help-step">07 · PORTFOLIO MANAGEMENT</span>
+          <h2>Portfolio Analytics &amp; Risk Metrics</h2>
+          <p>
+            The Portfolio and Positions pages display historical performance calculated strictly from persisted paper trade records:
+          </p>
+          <ul className="help-facts">
+            <li><b>Equity Curve:</b> Continuous record of portfolio net worth across trading sessions.</li>
+            <li><b>Realized P&amp;L:</b> Net gain or loss locked in upon closing positions.</li>
+            <li><b>Unrealized P&amp;L:</b> Live mark-to-market difference between entry price and current quote.</li>
+            <li><b>Long vs. Short Ratio:</b> Visual capital distribution between bullish and bearish exposures.</li>
+          </ul>
+        </section>
+
+        <section className="help-card" id="admin-console">
+          <span className="help-step">08 · ADMINISTRATION</span>
+          <h2>Administrator Console</h2>
+          <p>
+            Authorized operators access <code>/admin</code> to inspect customer accounts, monitor market data provider health, configure new account starting balances, manage symbol universe mappings, and audit administrative events.
+          </p>
+        </section>
+
+        <section className="help-card" id="faq">
+          <span className="help-step">09 · FAQs</span>
+          <h2>Frequently Asked Questions</h2>
+          <div className="help-faq">
+            <details>
+              <summary>Is real money required to trade on ChronosMatch?</summary>
+              <p>No. ChronosMatch is strictly a paper trading and market analysis simulator. All accounts receive virtual currency upon registration.</p>
+            </details>
+            <details>
+              <summary>Where does the stock market data originate?</summary>
+              <p>Market data is provided via external REST APIs (such as Twelve Data) and validated historical caches for 15 major Indian and US companies.</p>
+            </details>
+            <details>
+              <summary>How do I reset my virtual balance?</summary>
+              <p>An administrator can reset a paper trading account from the Customer Management tab in the Admin Console.</p>
+            </details>
+          </div>
         </section>
 
         <div className="help-actions help-bottom-actions">
-          <a className="site-button" href="/app">Open simulator</a>
-          <a className="site-button site-button-secondary" href="/">Back home</a>
+          <a className="site-button" href="/terminal">Go to Trading Terminal</a>
+          <a className="site-button site-button-secondary" href="/market">Browse Market Overview</a>
           <a className="help-back-top" href="#help-top">Back to top</a>
         </div>
       </main>

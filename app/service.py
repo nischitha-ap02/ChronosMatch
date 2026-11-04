@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from .benchmark import run_benchmarks
 from .engine import MatchingEngine
-from .order import CancelResult, NewOrder, Order, Side, SubmitResult, Trade
+from .order import CancelResult, NewOrder, Order, OrderType, Side, SubmitResult, Trade
 from .storage import MongoRepository
 
 
@@ -36,16 +36,18 @@ class SimulatorService:
         self,
         symbol: str,
         side: Side,
-        price_ticks: int,
+        price_ticks: int | None,
         quantity: int,
         owner_id: str | None = None,
+        order_type: OrderType = OrderType.LIMIT,
     ) -> SubmitResult:
         request = NewOrder(
             order_id=f"O-{uuid4().hex}",
             symbol=symbol,
             side=side,
-            price_ticks=price_ticks,
+            price_ticks=0 if order_type is OrderType.MARKET else price_ticks,
             quantity=quantity,
+            order_type=order_type,
         )
         return self.submit_order(request, owner_id=owner_id)
 

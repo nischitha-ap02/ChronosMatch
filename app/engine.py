@@ -12,6 +12,7 @@ from .order import (
     NewOrder,
     Order,
     OrderStatus,
+    OrderType,
     PriceLevel,
     Side,
     SubmitResult,
@@ -38,6 +39,7 @@ class _BookOrder:
     status: OrderStatus
     created_at: datetime
     updated_at: datetime
+    order_type: OrderType = OrderType.LIMIT
 
     @property
     def remaining_quantity(self) -> int:
@@ -58,6 +60,7 @@ class _BookOrder:
             status=OrderStatus.OPEN,
             created_at=timestamp,
             updated_at=timestamp,
+            order_type=request.order_type,
         )
 
     @classmethod
@@ -73,6 +76,7 @@ class _BookOrder:
             status=order.status,
             created_at=order.created_at,
             updated_at=order.updated_at,
+            order_type=order.order_type,
         )
 
     def snapshot(self) -> Order:
@@ -88,6 +92,7 @@ class _BookOrder:
             status=self.status,
             created_at=self.created_at,
             updated_at=self.updated_at,
+            order_type=self.order_type,
         )
 
 
@@ -116,7 +121,7 @@ class _SymbolBook:
 
 
 class MatchingEngine:
-    """Match limit orders independently per symbol.
+    """Match limit and market orders independently per symbol.
 
     Matching is protected by a re-entrant lock. Prices are positive integer
     ticks, and executions use the resting maker order's price.
@@ -198,12 +203,18 @@ class MatchingEngine:
                         del opposite_levels[best_price]
 
             if order.remaining_quantity > 0:
-                order.status = (
-                    OrderStatus.PARTIALLY_FILLED
-                    if order.filled_quantity > 0
-                    else OrderStatus.OPEN
-                )
-                book.add(order)
+                if order.order_type is OrderType.MARKET:
+                    # A market order has no price to rest at. Whatever the book could
+                    # not fill is canceled instead of joining the book.
+                    order.status = OrderStatus.CANCELED
+                    order.updated_at = utc_now()
+                else:
+                    order.status = (
+                        OrderStatus.PARTIALLY_FILLED
+                        if order.filled_quantity > 0
+                        else OrderStatus.OPEN
+                    )
+                    book.add(order)
 
             return SubmitResult(order=order.snapshot(), trades=tuple(trades))
 
@@ -345,7 +356,12 @@ class MatchingEngine:
             raise ValueError("symbol must be a non-empty string")
         if not isinstance(request.side, Side):
             raise ValueError("side must be Side.BUY or Side.SELL")
-        if type(request.price_ticks) is not int or request.price_ticks <= 0:
+        if not isinstance(request.order_type, OrderType):
+            raise ValueError("order_type must be OrderType.LIMIT or OrderType.MARKET")
+        if request.order_type is OrderType.MARKET:
+            if type(request.price_ticks) is not int or request.price_ticks != 0:
+                raise ValueError("market orders do not take a price (use price_ticks=0)")
+        elif type(request.price_ticks) is not int or request.price_ticks <= 0:
             raise ValueError("price_ticks must be a positive integer")
         if type(request.quantity) is not int or request.quantity <= 0:
             raise ValueError("quantity must be a positive integer")
@@ -360,6 +376,8 @@ class MatchingEngine:
 
     @staticmethod
     def _crosses(order: _BookOrder, opposite_price: int) -> bool:
+        if order.order_type is OrderType.MARKET:
+            return True
         if order.side is Side.BUY:
             return opposite_price <= order.price_ticks
         return opposite_price >= order.price_ticks

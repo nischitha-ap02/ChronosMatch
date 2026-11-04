@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from pymongo import MongoClient
 from pymongo.uri_parser import parse_uri
 
+from app.auth import hash_password
 from app.storage import MongoRepository
 from app.web import create_app
 
@@ -55,6 +56,23 @@ def test_real_local_mongodb_persistence_and_restart():
             assert bid.status_code == 201
             assert bid.json()["trades"][0]["price_ticks"] == 100
 
+        repository.provision_initial_admin(
+            "Integration Admin", "integration-admin@example.com", hash_password("admin-test-password")
+        )
+        with TestClient(first_app) as first_admin_client:
+            admin_login = first_admin_client.post(
+                "/api/admin/auth/login",
+                json={"email": "integration-admin@example.com", "password": "admin-test-password"},
+            )
+            assert admin_login.status_code == 200
+            uploaded = first_admin_client.post(
+                "/api/admin/datasets",
+                files={"file": ("integration.csv", b"symbol,quantity\nDEMO,5\n", "text/csv")},
+            )
+            assert uploaded.status_code == 201
+            imported_dataset_id = uploaded.json()["dataset_id"]
+            assert first_admin_client.get("/api/admin/audit").json()["total"] == 1
+
         restarted_app = create_app(repository=repository, supported_symbols={"DEMO"})
         with TestClient(restarted_app) as restarted_client:
             login = restarted_client.post(
@@ -67,6 +85,16 @@ def test_real_local_mongodb_persistence_and_restart():
             assert resting.status_code == 200
             assert resting.json()["remaining_quantity"] == 2
             assert len(restarted_client.get("/api/trades", params={"symbol": "DEMO"}).json()) == 1
+
+        with TestClient(restarted_app) as restarted_admin_client:
+            assert restarted_admin_client.post(
+                "/api/admin/auth/login",
+                json={"email": "integration-admin@example.com", "password": "admin-test-password"},
+            ).status_code == 200
+            persisted_dataset = restarted_admin_client.get(f"/api/admin/datasets/{imported_dataset_id}")
+            assert persisted_dataset.status_code == 200
+            assert persisted_dataset.json()["records"] == [{"symbol": "DEMO", "quantity": "5"}]
+            assert restarted_admin_client.get("/api/admin/audit").json()["items"][0]["action"] == "dataset.import"
 
         assert repository.orders.count_documents({}) == 2
         assert repository.trades.count_documents({}) == 1

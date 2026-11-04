@@ -1,6 +1,6 @@
 # ChronosMatch
 
-ChronosMatch is a local educational trading simulator for a Python development internship. It demonstrates a deterministic limit order book, a FastAPI service, a React/Vite dashboard, MongoDB persistence through PyMongo, a fixed-width binary parser, and synthetic performance measurements. It uses dummy orders only; it does not connect to a broker, exchange, or real account.
+ChronosMatch is a local educational trading simulator and stock-research / paper-trading prototype. The original deterministic limit order book continues to use synthetic orders; a separate stock terminal can display configured provider-supplied market data and execute virtual-money paper trades. It does not connect to a broker, exchange execution system, or real account.
 
 ## Technology stack
 
@@ -11,7 +11,7 @@ ChronosMatch is a local educational trading simulator for a Python development i
 - **Binary parser:** `memoryview` and `struct.Struct.unpack_from`.
 - **Tests and measurements:** pytest and `time.perf_counter_ns()`.
 
-The React app has a public home page, sign-up/sign-in pages, a protected simulator dashboard, and an in-app help guide. Simulator API routes require a local account session. All registered users on one installation share the same educational order book; there is no administrator role or separate admin dashboard. The frontend sends same-origin `/api` requests to the Vite development server. Vite proxies those requests to FastAPI at `127.0.0.1:8000`; both servers bind to localhost. No Node/Express backend, cloud service, external API, Flask, Jinja template, SQL database, or Mongoose is used.
+The React app has public home and help pages, customer registration and sign-in, protected customer trading pages, and a separate protected administrator console. Simulator API routes require a local account session. Customer and administrator identities use distinct roles and separate HTTP-only session cookies backed by the same MongoDB session collection. Customer history is account-scoped while the simulated market book is shared. The initial administrator is provisioned once through an interactive local command; customer registration and profile updates cannot grant administrator access. The frontend sends same-origin `/api` requests to the Vite development server. Vite proxies those requests to FastAPI at `127.0.0.1:8000`; both servers bind to localhost. No Node/Express backend, cloud service, external API, Flask, Jinja template, SQL database, or Mongoose is used.
 
 ## Requirements
 
@@ -21,6 +21,21 @@ The React app has a public home page, sign-up/sign-in pages, a protected simulat
 - Git.
 
 Install missing prerequisites from the official project sites: [Python downloads](https://www.python.org/downloads/), [Node.js LTS](https://nodejs.org/en/download), and [MongoDB Community Server for Windows](https://www.mongodb.com/docs/manual/tutorial/install-mongodb-on-windows/). The MongoDB Windows installer can register a service; the project-local `mongod` command below is an alternative when the server binaries are installed but the service cannot be started.
+
+## Quick start on Windows (recommended)
+
+From the project folder in a VS Code or PowerShell terminal:
+
+```powershell
+.\start.ps1 -CreateAdmin   # first time: sets everything up and creates the administrator
+.\start.ps1                # every later time
+```
+
+You can also double-click `setup.bat` and then `start.bat`. If PowerShell says scripts are disabled, use the `.bat` files, or run `powershell -ExecutionPolicy Bypass -File .\start.ps1`.
+
+`setup.ps1` checks Python 3.10+, Node 22.12+ and MongoDB, creates `.venv`, installs the Python and npm packages, and copies `.env.example` to `.env`. `start.ps1` starts MongoDB if it is not already running (the Windows service first, then `mongod` with a `data\mongodb` folder), starts the API and the website in their own windows, waits until both answer, and opens the browser. When something is missing it prints the exact fix. It is safe to run again.
+
+The manual steps below do the same thing one command at a time.
 
 ## Run locally on Windows PowerShell
 
@@ -65,7 +80,7 @@ In a second terminal at the project folder:
 
 ```powershell
 Set-Location .\frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -89,11 +104,44 @@ cp .env.example .env
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
 Open <http://127.0.0.1:5173>.
+
+## Provision the initial administrator
+
+Start local MongoDB and install the Python dependencies first. From the project root, run the command for your shell:
+
+Windows PowerShell:
+
+    .\.venv\Scripts\python.exe -m app.provision_admin
+
+macOS/Linux:
+
+    .venv/bin/python -m app.provision_admin
+
+The command prompts for the administrator name, email, and password; password input is hidden and must be confirmed. It creates the initial ADMIN account once and refuses to promote an existing customer or create another initial administrator. Sign in at http://127.0.0.1:5173/admin/login after FastAPI and Vite are running. Customer sign-in remains at http://127.0.0.1:5173/login. The protected admin workspace includes overview, customers, orders, trades, paper-account management, stock-data configuration status, datasets, analytics, audit, and settings views. From Customers an administrator can **suspend** or **re-activate** a customer. A suspended customer is signed out immediately and cannot sign in or place orders until activated. Paper Management shows account/order counts and customer account snapshots, permits starting-balance changes for future accounts, and supports explicit, audited paper-account resets. Customer roles and passwords cannot be changed from the workspace.
+
+## Real stock market-data integration
+
+The stock-research domain uses a backend-only Twelve Data REST adapter. The stable instrument master is in `config/instruments.json`; edit this file to add supported stocks (unique stable symbols, currency `INR` or `USD`, exchange and provider identifier), then restart FastAPI. Alternatively set `CHRONOSMATCH_INSTRUMENTS_FILE` to another JSON file. This catalog is separate from the legacy matching-engine symbol list.
+
+Set `CHRONOSMATCH_TWELVEDATA_API_KEY` in the backend `.env`; never expose it through Vite or browser JavaScript. Market-data status must be configured per exchange after verifying the exact account entitlement. Use `CHRONOSMATCH_MARKET_DATA_MODE_NSE` and `CHRONOSMATCH_MARKET_DATA_MODE_NASDAQ` with `realtime`, `delayed`, `eod`, or `unknown`. The default is `unknown`, and the application will not guess. Twelve Data's current pricing page lists Basic as 8 API credits/minute and 800/day, with real-time US equities/ETFs and 8 trial WebSocket credits; Grow adds global EOD equities/ETFs and internal display access. Do not assume Basic includes NSE intraday or global EOD, and do not assume any personal plan permits redistribution. Validate the symbol, response freshness, subscription, and display rights before using the feed beyond local experimentation.
+
+Authenticated endpoints:
+
+- `GET /api/market/symbols?q=<company-or-ticker>` — editable NSE/US instrument master.
+- `GET /api/market/quote/{symbol}` — latest provider quote, timestamp, data mode and source.
+- `GET /api/market/candles/{symbol}?interval=1day&outputsize=500` — validated OHLCV history (`1min`, `5min`, `15min`, `30min`, `1h`, `4h`, `1day`, `1week`, `1month`).
+- `GET /api/market/state/{exchange}` — provider-reported open/closed status for an exchange.
+
+The terminal requests historical candles and refreshes the selected quote about once per minute while visible. Provider market state refreshes about every five minutes; it is never inferred from the viewer's local clock. Twelve Data documents `/market_state` at one API credit per request; its `/exchange_schedule` costs 100 credits and is restricted to Ultra/Enterprise, so it is not called. There is no WebSocket streaming implementation or server-side market-data cache yet. Provider failures, missing entitlements, stale quotes and unavailable candles are shown as unavailable; prices are never generated or filled with dummy values. Market orders/position closes require a provider quote no older than 24 hours. See `docs/CHRONOSMATCH_UPGRADE_AUDIT.md` for the current provider comparison and licensing constraints.
+
+## Live dashboard
+
+The customer dashboard refreshes itself every 2 seconds while its browser tab is visible (the **Live** button in the top bar pauses or resumes it, and shows the time of the last update). This is simple polling of the normal API, not WebSockets: it needs no extra server setup, never starts a new request while the previous one is still running, and stops when the tab is hidden.
 
 ## Run tests
 
@@ -121,19 +169,20 @@ The frontend build can be checked separately with `cd frontend; npm run build`.
 - Orders at the same price execute FIFO by arrival sequence.
 - Partial fills update the remaining quantity; any unfilled taker quantity rests in its own book.
 - A trade executes at the **resting maker order's price**.
+- **Market orders** have no price. They match immediately against the best opposite prices, one level at a time, each trade at the resting order's price. A market order never rests in the book: any part the book cannot fill is canceled (status `canceled`, with `filled_quantity` showing what did trade, and no trade at all if the opposite side is empty). Send `"order_type": "market"` and omit `price_ticks`; limit orders (the default) require `price_ticks`.
 - Active orders can be canceled. Filled and already-canceled orders cannot be canceled again.
 - The Python engine owns the live in-memory books and serializes mutations with a re-entrant lock. The local API is intentionally run as one Uvicorn process so concurrent requests share a single engine state.
 - API-generated order and trade IDs are unique. Engine-generated sequence numbers preserve deterministic ordering and are recovered from the persisted state.
 
 ## MongoDB persistence and recovery
 
-The default database is `chronosmatch`, configured with `CHRONOSMATCH_MONGODB_URI` and `CHRONOSMATCH_MONGODB_DATABASE`. The app stores orders, trades, benchmark runs, and operation records in separate MongoDB collections. Matching reads and writes use the in-memory engine, not repeated database queries.
+The default database is `chronosmatch`, configured with `CHRONOSMATCH_MONGODB_URI` and `CHRONOSMATCH_MONGODB_DATABASE`. The app stores orders, trades, benchmark runs, operation records, local accounts/sessions, imported admin datasets, and administrator audit entries in separate MongoDB collections. Matching reads and writes use the in-memory engine, not repeated database queries.
 
-Local accounts are stored in the `users` collection with scrypt password hashes. Sign-in creates a random HttpOnly session cookie whose hashed token is stored in `sessions`; expired sessions are removed by a MongoDB TTL index. Signup, login, current-account, and logout routes are listed below. This is a local internship demo, not a production identity service.
+Local accounts are stored in the `users` collection with Argon2id password hashes. Existing scrypt hashes are verified and upgraded to Argon2id after a successful sign-in. Sign-in creates a random HttpOnly session cookie whose hashed token is stored in `sessions`; expired sessions are removed by a MongoDB TTL index. Signup, login, current-account, and logout routes are listed below. This is a local internship demo, not a production identity service.
 
 Each accepted order mutation is first committed as a single atomic document in the `operations` collection. The `orders` and `trades` collections are queryable projections of this log. On startup the engine restores from the operation records and the repository rebuilds those projections, which keeps the local standalone MongoDB setup independent of replica-set-only multi-document transactions. Writes are serialized within the one local API process.
 
-`POST /api/reset` is an explicit simulator control and requires `{"confirmation":"RESET"}`. It records a reset marker and clears this app database's simulator collections. It does not delete the MongoDB database itself or access MongoDB's system databases.
+`POST /api/reset` is an administrator-only simulator control and requires `{"confirmation":"RESET"}`. It records a reset marker and clears simulator order/trade projections and benchmark runs while retaining users, sessions, admin datasets, and audit history. It does not drop the MongoDB database or access MongoDB's system databases.
 
 Copy `.env.example` to `.env` to configure the local URI, application database, accepted symbols, or API port. Shell environment variables take precedence over `.env`. Never put real credentials in committed files; `.env` is ignored by Git.
 
@@ -148,22 +197,67 @@ If an older `.sqlite3` file exists under `data`, this MongoDB version leaves it 
 | `POST` | `/api/auth/login` | Sign in and start a session |
 | `GET` | `/api/auth/me` | Read the signed-in account |
 | `POST` | `/api/auth/logout` | End the local session |
-| `POST` | `/api/orders` | Submit a limit order |
+| `POST` | `/api/orders` | Submit a limit order, or a market order with `"order_type": "market"` and no `price_ticks` |
 | `GET` | `/api/orders` | List active orders, optionally by symbol |
 | `GET` | `/api/orders/{order_id}` | Read an order |
 | `DELETE` | `/api/orders/{order_id}` | Cancel an active order |
 | `GET` | `/api/book/{symbol}` | Read aggregated price levels |
 | `GET` | `/api/trades` | Read recent trades |
 | `GET` | `/api/metrics?symbol=DEMO` | Read dashboard metrics |
+| `GET` | `/api/market/symbols?q=RELIANCE` | Search configured real-stock instruments |
+| `GET` | `/api/market/quote/{symbol}` | Read provider-backed quote and source timestamp |
+| `GET` | `/api/market/candles/{symbol}` | Read normalized historical OHLCV data |
+| `GET` | `/api/market/state/{exchange}` | Read provider-reported exchange open/closed status |
+| `GET` | `/api/watchlist` | Read the signed-in customer's watchlist |
+| `POST` | `/api/watchlist/items` | Add one supported instrument to the watchlist |
+| `DELETE` | `/api/watchlist/items/{symbol}` | Remove an instrument from the watchlist |
+| `GET` | `/api/paper/account?currency=INR` | Read a virtual paper account snapshot |
+| `GET` | `/api/paper/orders` | Read paper orders for the signed-in customer |
+| `GET` | `/api/paper/transactions` | Read paper fills and closures for the signed-in customer |
+| `GET` | `/api/paper/analytics?currency=INR` | Read persisted account metrics and performance summaries |
+| `POST` | `/api/paper/orders` | Place a simulated long/short market or limit order |
+| `POST` | `/api/paper/orders/{order_id}/cancel` | Cancel a pending paper limit order |
+| `POST` | `/api/paper/positions/{position_id}/close` | Close some or all of a paper position using provider data |
+| `GET` | `/api/admin/market-data/status` | Inspect backend provider configuration and transport mode |
+| `GET` | `/api/admin/paper/summary` | Read aggregate paper-account activity counts |
+| `GET` | `/api/admin/paper/accounts` | Inspect customer paper-account snapshots |
+| `GET` | `/api/admin/paper/orders` | Inspect persisted customer paper orders |
+| `GET` | `/api/admin/paper/settings` | Read starting-balance policy for future accounts |
+| `PATCH` | `/api/admin/paper/settings` | Change future paper-account starting balances (audited) |
+| `POST` | `/api/admin/paper/accounts/{customer_id}/{currency}/reset` | Reset a paper account after exact confirmation (audited) |
 | `POST` | `/api/demo?symbol=DEMO` | Load confirmed synthetic example orders |
-| `POST` | `/api/reset` | Reset confirmed local simulator history |
+| `POST` | `/api/reset` | Admin-only confirmed reset of simulator history |
 | `POST` | `/api/binary/messages` | Parse one fixed-width binary order/cancel message |
 | `POST` | `/api/benchmarks` | Run and save a synthetic engine/parser benchmark |
 | `GET` | `/api/benchmarks/latest` | Read the latest saved benchmark |
+| `POST` | `/api/admin/auth/login` | Sign in as a locally provisioned administrator |
+| `GET` | `/api/admin/auth/me` | Read the signed-in administrator identity |
+| `POST` | `/api/admin/auth/logout` | End the administrator session |
+| `GET` | `/api/admin/summary` | Read actual customer, order, trade, and system totals |
+| `GET` | `/api/admin/customers` | Search and page through customer accounts without password data |
+| `GET` | `/api/admin/customers/{customer_id}` | Inspect a customer profile and activity counts |
+| `POST` | `/api/admin/customers/{customer_id}/suspend` | Suspend a customer: ends their sessions and blocks sign-in and orders (audited) |
+| `POST` | `/api/admin/customers/{customer_id}/activate` | Re-activate a suspended customer (audited) |
+| `GET` | `/api/admin/orders` | Search/filter/paginate persisted orders by symbol, side, status, owner, and time |
+| `GET` | `/api/admin/orders/{order_id}` | Inspect an order and its persisted fill history |
+| `POST` | `/api/admin/orders/{order_id}/cancel` | Confirm and cancel an active order through the normal matching service |
+| `GET` | `/api/admin/trades` | Search/filter/paginate persisted trade executions |
+| `GET` | `/api/admin/trades/{trade_id}` | Inspect an executed trade and order references |
+| `GET` | `/api/admin/analytics` | Read order status/symbol and trade-volume aggregates |
+| `GET` | `/api/admin/audit` | Search recent administrator actions |
+| `GET` | `/api/admin/datasets` | List isolated imported datasets |
+| `POST` | `/api/admin/datasets` | Validate and import a CSV/JSON dataset into the dataset library |
+| `GET` | `/api/admin/datasets/{dataset_id}` | Preview dataset metadata and the first 25 records |
+| `DELETE` | `/api/admin/datasets/{dataset_id}` | Delete an imported dataset after explicit confirmation |
+| `GET` | `/api/admin/settings` | Read local service settings and capability status |
 
 Request fields are validated by Pydantic. Invalid quantities, prices, symbols, and malformed binary messages return an error response; unknown orders return `404`; terminal orders return `409` on cancellation; database write failures return `503`.
 
-The health and account routes are public. Simulator data and mutation routes require the signed-in local session cookie.
+The health and account sign-in routes are public. Customer simulator routes require a customer session. Administrative data routes require a separate administrator session and backend role check; hiding a frontend link is not the access control. Admin order cancellation uses the simulator service's normal active-order cancellation path. It does not edit book structures or delete order records. Simulator resets require an admin session, a confirmation dialog, and the exact `RESET` phrase.
+
+### Admin dataset library
+
+There are no bundled market datasets in this repository; the `data` folder is reserved for local runtime storage. The admin dataset section therefore provides an isolated library for demonstration CSV/JSON imports. It accepts UTF-8 `.csv` and `.json` files up to 1 MiB, with 1–5,000 flat records and at most 32 safe field names. Imports are stored separately from the engine's orders/trades and are never executed or loaded into a matching book. Preview is limited to the first 25 records. Dataset deletion requires typing `DELETE DATASET <dataset_id>` in the confirmation prompt. Imports and deletions, admin order cancellations, and simulator resets are recorded in `admin_audit` with actor ID, target, timestamp, result, and non-secret details. Audit entries do not include dataset contents, passwords, or session tokens.
 
 ## Binary message parser and benchmark
 
@@ -199,13 +293,21 @@ app/
   service.py         Thread-safe orchestration and persistence boundary
   settings.py        Local environment configuration
   storage.py         PyMongo collections and replayable operation log
-  web.py             FastAPI routes (JSON API only)
+  web.py             FastAPI JSON routes and validated admin dataset upload
+  market_data.py     Twelve Data REST adapter and JSON-configured stock catalog
+  paper_trading.py   Isolated virtual account, order, position and P&L ledger
+config/
+  instruments.json   Editable supported-stock master (restart API after changes)
 frontend/
   src/App.jsx        Page selection and session guard
   src/Pages.jsx      Home, account forms, and help guide
-  src/TradingDashboard.jsx  Signed-in trading dashboard
+  src/TradingDashboard.jsx  Legacy matching-engine dashboard
+  src/TradingTerminal.jsx   Provider-backed stock research and paper-order terminal
+  src/PortfolioPages.jsx    Portfolio, watchlist, order and execution-history pages
+  src/AdminConsole.jsx     Separate protected administrator workspace and paper controls
   src/api.js         Same-origin API client
   src/styles.css     Local app styles
+  src/terminal.css  Stock terminal layout and responsive styling
   vite.config.js     Local-only Vite server and API proxy
 tests/
   conftest.py        Isolated Mongo test repositories
@@ -220,8 +322,8 @@ The following is a suggested ownership split for a four-person internship team. 
 
 | Team member | Primary ownership | Main files and presentation points |
 | --- | --- | --- |
-| **Member 1 - Frontend and user experience** | React pages, sign-in/sign-up flow, simulator dashboard, responsive styling, and same-origin API client. | `frontend/src/App.jsx`, `Pages.jsx`, `TradingDashboard.jsx`, `api.js`, `styles.css`, and `vite.config.js`. Present the user journey, order form, live book, trade history, and how Vite proxies requests to FastAPI. |
-| **Member 2 - Web API and request protocol** | FastAPI routes, Pydantic validation, local session endpoints, API errors, and binary message endpoint/parser. | `app/web.py`, `schemas.py`, `auth.py`, and `binary.py`. Present the JSON request/response boundary, protected simulator routes, validated inputs, and the fixed-width `memoryview`/`struct` parser. |
+| **Member 1 - Frontend and user experience** | React pages, sign-in/sign-up flow, simulator dashboard, protected admin workspace, responsive styling, and same-origin API client. | `frontend/src/App.jsx`, `Pages.jsx`, `TradingDashboard.jsx`, `AdminConsole.jsx`, `api.js`, `styles.css`, and `vite.config.js`. Present the customer workflow, admin sections, and how Vite proxies requests to FastAPI. |
+| **Member 2 - Web API and request protocol** | FastAPI routes, Pydantic validation, role-protected admin operations, local session endpoints, API errors, and binary message endpoint/parser. | `app/web.py`, `schemas.py`, `auth.py`, and `binary.py`. Present the JSON/multipart request boundaries, protected endpoints, and the fixed-width `memoryview`/`struct` parser. |
 | **Member 3 - Matching engine and market rules** | Core order/trade models, price-time matching, partial fills, cancellation, symbol isolation, and engine-level concurrency behavior. | `app/order.py`, `engine.py`, `tests/test_matching.py`, `test_cancellation.py`, `test_symbols.py`, and `test_concurrency.py`. Present best-price selection, FIFO within a level, integer ticks, maker-price execution, and quantity conservation. |
 | **Member 4 - Persistence, integration, and measurement** | MongoDB/PyMongo storage, operation replay and recovery, application service coordination, integration tests, benchmark reporting, and setup documentation. | `app/storage.py`, `service.py`, `settings.py`, `benchmark.py`, persistence/integration tests, `.env.example`, and this README. Present durable operation records, startup recovery, the single-process constraint, safe test databases, and how measured results are interpreted. |
 
@@ -237,4 +339,25 @@ For a short live explanation, introduce the local-only purpose, trace one order 
 
 ## Local-only and educational use
 
-This project is a learning simulator and benchmark exercise, not a real trading system. It provides basic local account sign-in for the demo, not production identity or security controls. It does not provide exchange connectivity, financial advice, or production trading guarantees. Keep MongoDB, Uvicorn, and Vite bound to localhost and use synthetic data only.
+This project is a local educational simulator and stock-research prototype, not a real brokerage system. The original matching-engine simulator uses its own local order book; the separate stock terminal can display provider-supplied real market data when configured. It provides basic local account sign-in for the demo, not production identity or security controls. It does not connect to an exchange or broker, provide financial advice, or execute real-money trades. Keep MongoDB, Uvicorn, and Vite bound to localhost. Never present the matching-engine demo book as real market data.
+
+## Stock research terminal and paper trading
+
+The customer experience includes `/terminal`, `/watchlist`, `/portfolio`, `/paper-orders`, and `/paper-history`. The `/terminal` workspace provides the configured NSE/US stock universe, company/ticker/exchange search, provider quote and source timestamp, market state, historical TradingView Lightweight Charts candlesticks and volume, timeframe selection, SMA(20), EMA(20), Bollinger Bands, RSI(14), and MACD(12,26,9). The watchlist page loads saved-stock quotes when opened and lets customers refresh them on demand. Indicator values are withheld until their calculation warm-up periods are met. Historical candles are not presented as a live stream.
+
+Each customer receives a persisted INR paper account at signup (default ₹10,00,000). A USD paper account (default $100,000) is initialized on first USD access. Account defaults can be changed in Admin → Paper Trading; persisted settings override `.env` defaults on restart and apply only to new accounts. Existing account balances are not reset on login or when defaults change.
+
+The separate paper ledger is virtual-only and never routes orders to the existing `/trade` matching engine. It supports opening LONG and SHORT positions with market and limit orders, pending-order cancellation, full/partial position closes, customer-scoped order and transaction history, account equity, realized/unrealized P&L, watchlists, portfolio snapshots, and admin account inspection/reset. A required idempotency key prevents a retry from double-submitting the same order. Rejected orders are saved with a reason.
+
+Simulation policy:
+
+- Market entries and position closes fill at the latest backend-fetched provider quote. A quote older than 24 hours or missing a timestamp is blocked for execution. No frontend-supplied price is accepted.
+- Limit long entries become eligible when observed price is at or below the limit; limit short entries when price is at or above the limit. They fill all-or-nothing at the limit price when the next authenticated quote is fetched. This is a deterministic educational fill policy, not exchange matching.
+- Pending long limits reserve the full limit notional. Pending short limits reserve the 50% shortfall before the simulated sale proceeds are posted. Open short positions hold collateral equal to 150% of opening notional and credit the simulated sale proceeds.
+- Partial position closes are supported. Fees, borrowing charges, dividends, corporate actions, partial order fills, margin calls, forced liquidation and exchange/broker behavior are not simulated. Short collateral rules are application simulation rules, not broker permissions.
+- Limit orders are checked only when that customer's browser fetches a quote (the visible terminal polls every minute). There is no background execution while the browser is closed. Market data is REST polling, not WebSockets.
+- Portfolio equity curves are derived from the most recent 2,000 persisted account-operation snapshots (returned in chronological order). Daily/monthly performance, current open exposure by symbol, realized and unrealized P&L, and execution activity are calculated from persisted ledger records; unrealized P&L reflects the last provider quote successfully applied to each open position. Account analytics are not backfilled with synthetic prices.
+
+The paper ledger uses an append-only `paper_operations` event log and rebuildable `paper_accounts`, `paper_orders`, and `paper_transactions` read projections. The local service lock coordinates a single FastAPI process. Run one Uvicorn worker only; multi-process atomicity and replica-set transactions are not implemented.
+
+Provider setup: place `CHRONOSMATCH_TWELVEDATA_API_KEY` in the backend `.env`, then explicitly set the mode for each exchange only after verifying the plan and symbol entitlement. With no key or unavailable provider, the terminal displays an unavailable state and market orders/position closes are blocked. The software never fabricates stock data. For educational/local use only: no broker connection, real-money deposit, or actual brokerage order execution exists.

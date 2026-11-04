@@ -1,0 +1,17 @@
+[
+  {"symbol":"RELIANCE","name":"Reliance Industries","exchange":"NSE","currency":"INR","provider_symbol":"RELIANCE:NSE"},
+  {"symbol":"TCS","name":"Tata Consultancy Services","exchange":"NSE","currency":"INR","provider_symbol":"TCS:NSE"},
+  {"symbol":"INFY","name":"Infosys","exchange":"NSE","currency":"INR","provider_symbol":"INFY:NSE"},
+  {"symbol":"HDFCBANK","name":"HDFC Bank","exchange":"NSE","currency":"INR","provider_symbol":"HDFCBANK:NSE"},
+  {"symbol":"ICICIBANK","name":"ICICI Bank","exchange":"NSE","currency":"INR","provider_symbol":"ICICIBANK:NSE"},
+  {"symbol":"SBIN","name":"State Bank of India","exchange":"NSE","currency":"INR","provider_symbol":"SBIN:NSE"},
+  {"symbol":"WIPRO","name":"Wipro","exchange":"NSE","currency":"INR","provider_symbol":"WIPRO:NSE"},
+  {"symbol":"ITC","name":"ITC","exchange":"NSE","currency":"INR","provider_symbol":"ITC:NSE"},
+  {"symbol":"AAPL","name":"Apple","exchange":"NASDAQ","currency":"USD","provider_symbol":"AAPL"},
+  {"symbol":"MSFT","name":"Microsoft","exchange":"NASDAQ","currency":"USD","provider_symbol":"MSFT"},
+  {"symbol":"TSLA","name":"Tesla","exchange":"NASDAQ","currency":"USD","provider_symbol":"TSLA"},
+  {"symbol":"NVDA","name":"NVIDIA","exchange":"NASDAQ","currency":"USD","provider_symbol":"NVDA"},
+  {"symbol":"AMZN","name":"Amazon","exchange":"NASDAQ","currency":"USD","provider_symbol":"AMZN"},
+  {"symbol":"GOOGL","name":"Alphabet","exchange":"NASDAQ","currency":"USD","provider_symbol":"GOOGL"},
+  {"symbol":"META","name":"Meta Platforms","exchange":"NASDAQ","currency":"USD","provider_symbol":"META"}
+]
