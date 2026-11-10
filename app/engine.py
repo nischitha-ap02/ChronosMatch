@@ -93,3 +93,12 @@ class MatchingEngine:
         buy.quantity -= quantity
         sell.quantity -= quantity
 
+if __name__ == "__main__":
+    engine = MatchingEngine()
+    buy_order = Order(1, "BUY", 100.00, 5, "G")
+    sell_order = Order(2,"SELL", 95.00, 10, "G")
+    engine.submit_order(buy_order)
+    engine.submit_order(sell_order)
+    print("Buy Orders:", engine.buy_orders)
+    print("Sell Orders:", engine.sell_orders)
+    print("Trades:", engine.trades)

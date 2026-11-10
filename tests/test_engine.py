@@ -33,6 +33,14 @@ def test_quantity_to_trade():
     quantity_to_trade = min(buy_order.quantity, sell_order.quantity) #min(5, 10) = 5                     
 # tests/test_engine.py::test_quantity_to_trade PASSED
 
-       
+def test_execute_trade():
+    engine = MatchingEngine()
+    buy_order = Order(1, "BUY", 100.00, 5, "G")
+    sell_order = Order(2,"SELL", 95.00, 10, "G")
+    quantity_to_trade = min(buy_order.quantity, sell_order.quantity) #min(5, 10) = 5
+    engine.execute_trade(buy_order, sell_order, quantity_to_trade)
+    assert buy_order.quantity == 0
+    assert sell_order.quantity == 5 
 
-     
+
+
