@@ -1,0 +1,387 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChronosMatch Dashboard</title>
+
+    <style>
+              * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #08111f;
+            color: white;
+        }
+
+        header {
+            padding: 20px;
+            background: #101c30;
+            border-bottom: 1px solid #26354d;
+        }
+
+        header h1 {
+            color: #3b82f6;
+            margin: 0;
+        }
+
+        .container {
+            padding: 20px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: #111e32;
+            padding: 20px;
+            border: 1px solid #26354d;
+            border-radius: 12px;
+        }
+
+        .card h3 {
+            color: #94a3b8;
+        }
+
+        .card p {
+            font-size: 26px;
+            font-weight: bold;
+            color: #3b82f6;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            background: #0b1628;
+            color: white;
+        }
+
+        button {
+            background: #2563eb;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        .buy {
+            color: #22c55e;
+        }
+
+        .sell {
+            color: #ef4444;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #26354d;
+            text-align: left;
+        }
+
+        th {
+            color: #94a3b8;
+        }
+
+        .message {
+            margin-top: 10px;
+            color: #22c55e;
+        }
+
+        @media (max-width: 800px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>⚡ ChronosMatch</h1>
+    <p>High-Frequency Trading Order Matching Dashboard</p>
+</header>
+
+<div class="container">
+
+    <div class="cards">
+        <div class="card">
+            <h3>Total Trades</h3>
+            <p id="totalTrades">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Total Volume</h3>
+            <p id="totalVolume">0</p>
+        </div>
+
+        <div class="card">
+            <h3>Average Trade Price</h3>
+            <p id="avgPrice">₹0.00</p>
+        </div>
+
+        <div class="card">
+            <h3>API Status</h3>
+            <p id="apiStatus">Checking...</p>
+        </div>
+    </div>
+
+    <div class="layout">
+
+        <!-- Submit Order -->
+        <div class="card">
+            <h2>Submit Order</h2>
+
+            <form id="orderForm">
+
+                <label>Side</label>
+                <select id="side">
+                    <option value="BUY">BUY</option>
+                    <option value="SELL">SELL</option>
+                </select>
+
+                <label>Symbol</label>
+                <input id="symbol" value="G" required>
+
+                <label>Price (₹)</label>
+                <input id="price" type="number"
+                       min="0.01" step="0.01"
+                       value="100" required>
+
+                <label>Quantity</label>
+                <input id="quantity" type="number"
+                       min="1" step="1"
+                       value="5" required>
+
+                <button type="submit">Place Order</button>
+
+            </form>
+
+            <div class="message" id="message"></div>
+        </div>
+
+        <!-- Order Book -->
+        <div class="card">
+            <h2>Order Book</h2>
+
+            <h3 class="buy">BUY Orders</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                    </tr>
+                </thead>
+                <tbody id="buyOrders"></tbody>
+            </table>
+
+            <h3 class="sell">SELL Orders</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                    </tr>
+                </thead>
+                <tbody id="sellOrders"></tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <!-- Trades -->
+    <div class="card" style="margin-top:20px;">
+        <h2>Recent Trades</h2>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Trade ID</th>
+                    <th>Symbol</th>
+                    <th>Price</th>
+                    <th>Quantity</th>
+                    <th>Buyer Order</th>
+                    <th>Seller Order</th>
+                </tr>
+            </thead>
+
+            <tbody id="trades"></tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+    const API_URL = "http://127.0.0.1:8000";
+
+    // Submit order
+    document.getElementById("orderForm")
+        .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const order = {
+            side: document.getElementById("side").value,
+            symbol: document.getElementById("symbol").value.toUpperCase(),
+            price: Number(document.getElementById("price").value),
+            quantity: Number(document.getElementById("quantity").value)
+        };
+
+        try {
+            const response = await fetch(`${API_URL}/orders`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(order)
+            });
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Order failed");
+            }
+
+            document.getElementById("message").innerText =
+                "Order submitted successfully! Order ID: " +
+                result.order_id;
+
+            await loadDashboard();
+
+        } catch (error) {
+            document.getElementById("message").innerText =
+                "Error: " + error.message;
+        }
+    });
+
+    // Load BUY orders
+    async function loadBuyOrders() {
+        const response = await fetch(`${API_URL}/orders/buy`);
+        const orders = await response.json();
+
+        document.getElementById("buyOrders").innerHTML =
+            orders.map(order => `
+                <tr>
+                    <td>${order.symbol}</td>
+                    <td class="buy">₹${Number(order.price).toFixed(2)}</td>
+                    <td>${order.quantity}</td>
+                </tr>
+            `).join("");
+    }
+
+    // Load SELL orders
+    async function loadSellOrders() {
+        const response = await fetch(`${API_URL}/orders/sell`);
+        const orders = await response.json();
+
+        document.getElementById("sellOrders").innerHTML =
+            orders.map(order => `
+                <tr>
+                    <td>${order.symbol}</td>
+                    <td class="sell">₹${Number(order.price).toFixed(2)}</td>
+                    <td>${order.quantity}</td>
+                </tr>
+            `).join("");
+    }
+
+    // Load trades
+    async function loadTrades() {
+        const response = await fetch(`${API_URL}/trades`);
+        const trades = await response.json();
+
+        document.getElementById("trades").innerHTML =
+            trades.slice().reverse().map(trade => `
+                <tr>
+                    <td>${trade.trade_id}</td>
+                    <td>${trade.symbol}</td>
+                    <td>₹${Number(trade.price).toFixed(2)}</td>
+                    <td>${trade.quantity}</td>
+                    <td>${trade.buyer_order_id}</td>
+                    <td>${trade.seller_order_id}</td>
+                </tr>
+            `).join("");
+
+        document.getElementById("totalTrades").innerText =
+            trades.length;
+
+        const totalVolume = trades.reduce(
+            (sum, trade) => sum + trade.quantity, 0
+        );
+
+        document.getElementById("totalVolume").innerText =
+            totalVolume;
+
+        const totalValue = trades.reduce(
+            (sum, trade) => sum + trade.price * trade.quantity, 0
+        );
+
+        document.getElementById("avgPrice").innerText =
+            trades.length > 0
+                ? "₹" + (totalValue / totalVolume).toFixed(2)
+                : "₹0.00";
+    }
+
+    // Check API health
+    async function checkHealth() {
+        try {
+            const response = await fetch(`${API_URL}/health`);
+
+            if (!response.ok) {
+                throw new Error("API unavailable");
+            }
+
+            document.getElementById("apiStatus").innerText =
+                "Healthy";
+        } catch {
+            document.getElementById("apiStatus").innerText =
+                "Offline";
+        }
+    }
+
+    // Refresh dashboard
+    async function loadDashboard() {
+        try {
+            await Promise.all([
+                loadBuyOrders(),
+                loadSellOrders(),
+                loadTrades(),
+                checkHealth()
+            ]);
+        } catch (error) {
+            console.error("Dashboard refresh error:", error);
+        }
+    }
+
+    loadDashboard();
+
+    setInterval(loadDashboard, 3000);
+</script>
+
+</body>
+</html>
