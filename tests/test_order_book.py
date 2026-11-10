@@ -267,6 +267,47 @@ class TestOrderBook(unittest.TestCase):
         self.assertEqual(summary["best_buy_price"], 100)
         self.assertIsNone(summary["best_sell_price"])
 
+    # Open order retrieval tests
+
+    def test_get_all_open_orders(self):
+        book = OrderBook()
+        book.submit_order("B1", "BUY", 100, 5)
+        book.submit_order("S1", "SELL", 110, 3)
+
+        orders = book.get_open_orders()
+
+        self.assertEqual(len(orders), 2)
+        self.assertEqual(
+            {order.order_id for order in orders},
+            {"B1", "S1"},
+        )
+
+    def test_get_only_open_buy_orders(self):
+        book = OrderBook()
+        book.submit_order("B1", "BUY", 100, 5)
+        book.submit_order("S1", "SELL", 110, 3)
+
+        orders = book.get_open_orders("BUY")
+
+        self.assertEqual(len(orders), 1)
+        self.assertEqual(orders[0].order_id, "B1")
+
+    def test_get_only_open_sell_orders(self):
+        book = OrderBook()
+        book.submit_order("B1", "BUY", 100, 5)
+        book.submit_order("S1", "SELL", 110, 3)
+
+        orders = book.get_open_orders("SELL")
+
+        self.assertEqual(len(orders), 1)
+        self.assertEqual(orders[0].order_id, "S1")
+
+    def test_invalid_side_for_open_orders_is_rejected(self):
+        book = OrderBook()
+
+        with self.assertRaises(ValueError):
+            book.get_open_orders("INVALID")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -146,3 +146,21 @@ class OrderBook:
                 order.quantity for order in self.sells
             ),
         }
+
+    def get_open_orders(self, side=None):
+        """Return pending orders, optionally filtered by side."""
+
+        if side is None:
+            return list(self.buys) + list(self.sells)
+
+        if not isinstance(side, str) or side.upper() not in ("BUY", "SELL"):
+            raise ValueError("Side must be BUY or SELL")
+
+        if side.upper() == "BUY":
+            return list(self.buys)
+
+        return list(self.sells)
+
+
+if __name__ == "__main__":
+    pass
