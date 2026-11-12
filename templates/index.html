@@ -160,22 +160,23 @@
 
                 <label>Side</label>
                 <select id="side">
+                    <option value="SELECT">Select</option>
                     <option value="BUY">BUY</option>
                     <option value="SELL">SELL</option>
                 </select>
 
                 <label>Symbol</label>
-                <input id="symbol" value="G" required>
+                <input id="symbol" value="" required>
 
                 <label>Price (₹)</label>
                 <input id="price" type="number"
                        min="0.01" step="0.01"
-                       value="100" required>
+                        required>
 
                 <label>Quantity</label>
                 <input id="quantity" type="number"
                        min="1" step="1"
-                       value="5" required>
+                        required>
 
                 <button type="submit">Place Order</button>
 
@@ -312,7 +313,7 @@
 
     // Load trades
     async function loadTrades() {
-        const response = await fetch(`${API_URL}/trades`);
+        const response = await fetch(`http://127.0.0.1:8000/trades`);
         const trades = await response.json();
 
         document.getElementById("trades").innerHTML =

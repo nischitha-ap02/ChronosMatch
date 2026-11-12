@@ -51,8 +51,7 @@ def create_order(order_data: OrderRequest):
         side=order_data.side,
         price=order_data.price,
         quantity=order_data.quantity,
-        symbol=order_data.symbol.upper(),
-        time=order_data.time if hasattr(order_data, 'time') else None
+        symbol=order_data.symbol.upper()
     )
 
     order_id_counter += 1
@@ -67,7 +66,7 @@ def create_order(order_data: OrderRequest):
         "remaining_quantity": order.quantity,
         "symbol": order.symbol,
         "trades": engine.trades,
-        "timestamp": order.time
+        "timestamp": order.timestamp
     }
 
 
