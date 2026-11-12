@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pathlib import Path
@@ -52,7 +51,8 @@ def create_order(order_data: OrderRequest):
         side=order_data.side,
         price=order_data.price,
         quantity=order_data.quantity,
-        symbol=order_data.symbol.upper()
+        symbol=order_data.symbol.upper(),
+        time=order_data.time if hasattr(order_data, 'time') else None
     )
 
     order_id_counter += 1
@@ -66,7 +66,8 @@ def create_order(order_data: OrderRequest):
         "price": order.price,
         "remaining_quantity": order.quantity,
         "symbol": order.symbol,
-        "trades": engine.trades
+        "trades": engine.trades,
+        "timestamp": order.time
     }
 
 
