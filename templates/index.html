@@ -255,7 +255,7 @@
         };
 
         try {
-            const response = await fetch(`${API_URL}/orders`, {
+            const response = await fetch(`http://127.0.0.1:8000/orders`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json"
@@ -283,7 +283,7 @@
 
     // Load BUY orders
     async function loadBuyOrders() {
-        const response = await fetch(`${API_URL}/orders/buy`);
+        const response = await fetch(`http://127.0.0.1:8000/orders/buy`);
         const orders = await response.json();
 
         document.getElementById("buyOrders").innerHTML =
@@ -298,7 +298,7 @@
 
     // Load SELL orders
     async function loadSellOrders() {
-        const response = await fetch(`${API_URL}/orders/sell`);
+        const response = await fetch(`http://127.0.0.1:8000/orders/sell`);
         const orders = await response.json();
 
         document.getElementById("sellOrders").innerHTML =
@@ -351,7 +351,7 @@
     // Check API health
     async function checkHealth() {
         try {
-            const response = await fetch(`${API_URL}/health`);
+            const response = await fetch(`http://127.0.0.1:8000/health`);
 
             if (!response.ok) {
                 throw new Error("API unavailable");
