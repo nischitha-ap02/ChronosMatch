@@ -1,7 +1,7 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Path, HTTPException
 from fastapi.responses import FileResponse
-from pathlib import Path
 from pydantic import BaseModel, Field
+from pathlib import Path as FilePath
 from typing import Literal
 
 from app.order import Order
@@ -17,7 +17,7 @@ app = FastAPI(
 engine = MatchingEngine()
 order_id_counter = 1
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = FilePath(__file__).resolve().parent
 
 
 class OrderRequest(BaseModel):
@@ -86,7 +86,7 @@ def get_trades():
 
 
 @app.get("/trades/{trade_id}")
-def get_trade(trade_id: int):
+def get_trade(trade_id: int = Path(..., description ="The ID of the trade to retrieve")):
     for trade in engine.trades:
         if trade["trade_id"] == trade_id:
             return trade
